@@ -26,7 +26,7 @@ async function getGitRemotes(cwd) {
     const {stdout: gitRemotesRaw} = await execa('git', ['remote'], {
       cwd: resolveHomePath(cwd),
     })
-    return gitRemotesRaw.split('\n')
+    return gitRemotesRaw.split('\n').filter(Boolean)
   } catch (e) {
     return []
   }

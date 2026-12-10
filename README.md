@@ -87,7 +87,7 @@ Your configuration file may contain the following keys:
 
   This prefix can also be supplied all at once along with your ticket ID, like `pushup BAR-123`. Doing so will cause `ticketPrefix` to be ignored.
 
-- `gitRemote` _(default: `origin`)_ - The name of the git remote that should be pushed to.
+- `gitRemote` _(default: the first remote returned by `git remote`)_ - The name of the git remote that should be pushed to. Optional; set it in your config or pass `--gitRemote`, `-r`, or `--remote` to override automatic selection.
 
 - `ticketUrl` (_default: `""`)_ - The URL of a ticket in your ticketing system. You must include `TICKET` somewhere in this URL as a placeholder for the ticket number that is being opened.
 
@@ -125,7 +125,7 @@ Supports the following options:
 
 - `--delete`, `-d`(Synonym for`pushup delete` command)
 - `--format`
-- `--gitRemote`, `-r`
+- `--gitRemote`, `-r`, `--remote`
 - `--help`
 - `--initials`, `-i`
 - `--ticket`, `-t` (identical to `[ticket]` argument)
@@ -140,7 +140,7 @@ Automatically delete the remote git branch corresponding to a particular ticket 
 Supports the following options:
 
 - `--format`
-- `--gitRemote`, `-r`
+- `--gitRemote`, `-r`, `--remote`
 - `--help`
 - `--initials`, `-i`
 - `--ticket`, `-t` (identical to `[ticket]` argument)
@@ -155,7 +155,7 @@ Create a pushup config file via interactive prompts.
 Supports the following options:
 
 - `--format`
-- `--gitRemote`, `-r`
+- `--gitRemote`, `-r`, `--remote`
 - `--help`
 - `--initials`, `-i`
 - `--ticketPrefix`, `-p`

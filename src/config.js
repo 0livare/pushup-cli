@@ -1,7 +1,7 @@
 const os = require('os')
 const {cosmiconfigSync} = require('cosmiconfig')
 const chalk = require('chalk')
-const {resolveHomePath} = require('./util')
+const {getGitRemotes, resolveHomePath} = require('./util')
 
 const defaultOptions = {
   ticketPrefix: '',
@@ -26,19 +26,21 @@ async function getConfig(cliOptions, commander) {
 
   if (!cosmicConfigSearchResult?.config) {
     console.log(chalk.gray(`No config found`))
-    return {...defaultOptions, ticketId: cliOptions.ticket, unknownOptions}
+  } else {
+    console.log(
+      chalk.gray(`Using config from ${cosmicConfigSearchResult.filepath}`),
+    )
   }
 
-  console.log(
-    chalk.gray(`Using config from ${cosmicConfigSearchResult.filepath}`),
-  )
-
-  const {projects, ...configFile} = cosmicConfigSearchResult.config
+  const {projects, ...configFile} = cosmicConfigSearchResult?.config ?? {}
 
   // If a project specific config was found, also search for a config
   // in the home directory to fill in missing values (like initials)
   let homeConfig = {}
-  if (cosmicConfigSearchResult.filepath !== os.homedir()) {
+  if (
+    cosmicConfigSearchResult?.config &&
+    cosmicConfigSearchResult.filepath !== os.homedir()
+  ) {
     const homeDirSearchResult = cosmicExplorer.search(os.homedir())
     homeConfig = homeDirSearchResult?.config
 
@@ -60,8 +62,7 @@ async function getConfig(cliOptions, commander) {
     process.cwd().includes(projectPath),
   )
 
-  return {
-    ...defaultOptions,
+  const config = {
     ...homeConfig,
     ...(configFile ?? {}),
     ...(resolvedProjects[currentProjectPath] ?? {}),
@@ -69,6 +70,13 @@ async function getConfig(cliOptions, commander) {
     ticketId: cliOptions.ticket,
     unknownOptions,
   }
+
+  if (!config.gitRemote) {
+    const gitRemotes = await getGitRemotes(process.cwd())
+    config.gitRemote = gitRemotes[0] || defaultOptions.gitRemote
+  }
+
+  return {...defaultOptions, ...config}
 }
 
 module.exports = {getConfig, defaultOptions}

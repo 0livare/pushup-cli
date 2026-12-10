@@ -1,5 +1,11 @@
 const {getConfig, defaultOptions} = require('./config')
 
+jest.mock('./util', () => ({
+  ...jest.requireActual('./util'),
+  getGitRemotes: jest.fn().mockResolvedValue([]),
+}))
+const {getGitRemotes} = require('./util')
+
 jest.mock('cosmiconfig')
 const cosmiConfig = require('cosmiconfig')
 const search = jest.fn()
@@ -53,6 +59,40 @@ it('returns default options if none other are provided', async () => {
     result,
     expected: defaultOptions,
   })
+})
+
+it.each([null, {format: 'BRANCH'}])(
+  'uses the first git remote when gitRemote is omitted from config %p',
+  async config => {
+    mockConfigFile(config)
+    process.cwd.mockReturnValue('/home/dev/repo')
+    getGitRemotes.mockResolvedValueOnce(['upstream', 'origin'])
+
+    const result = await getConfig({})
+
+    expect(result.gitRemote).toBe('upstream')
+    expect(getGitRemotes).toHaveBeenLastCalledWith('/home/dev/repo')
+  },
+)
+
+it('preserves an explicitly configured remote', async () => {
+  mockConfigFile(testConfig)
+  getGitRemotes.mockClear()
+
+  const result = await getConfig({})
+
+  expect(result.gitRemote).toBe(testConfig.gitRemote)
+  expect(getGitRemotes).not.toHaveBeenCalled()
+})
+
+it('accepts a CLI remote without a config file', async () => {
+  mockConfigFile(null)
+  getGitRemotes.mockClear()
+
+  const result = await getConfig({gitRemote: 'custom'})
+
+  expect(result.gitRemote).toBe('custom')
+  expect(getGitRemotes).not.toHaveBeenCalled()
 })
 
 it('returns ticket cli option as ticketId when no config is found', async () => {

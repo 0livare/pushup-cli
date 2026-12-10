@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 const cli = require('commander')
-const package = require('../package.json')
+const packageJson = require('../package.json')
 
 cli
   .command('create', {isDefault: true})
@@ -88,4 +88,15 @@ cli
     'The format of the URLs for your ticketing system',
   )
 
-cli.version(package.version).parse(process.argv)
+for (const command of cli.commands) {
+  if (command.options.some(option => option.long === '--gitRemote')) {
+    command
+      .option('--remote <gitRemote>', 'Alias for --gitRemote')
+      .on('option:remote', remote => {
+        command.setOptionValue('gitRemote', remote)
+        delete command.opts().remote
+      })
+  }
+}
+
+cli.version(packageJson.version).parse(process.argv)
