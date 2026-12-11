@@ -95,6 +95,8 @@ Placing a config directly in a project is nice because it allows customizing the
 
 Your configuration file may contain the following keys:
 
+Config files must contain an object. The settings below must be strings; `projects` must map paths to objects with the same string settings. Unknown settings and invalid types are rejected with their file/property location. Empty strings are allowed. Generated branch names are checked by Git before pushing, and pushing from detached HEAD is rejected.
+
 - `format` _(default: `TICKET-BRANCH`)_ - The format of the remote branch name to be pushed. It can optionally accept certain placeholders that will be replaced with calculated values. All text that does not match a placeholder will not be modified and will become part of the remote branch name.
 
   The currently supported placeholders are:

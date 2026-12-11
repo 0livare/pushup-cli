@@ -211,3 +211,35 @@ it('reports missing remotes without inventing origin, while config inspection st
   expect(details.exitCode).toBe(0)
   expect(JSON.parse(details.stdout).values.gitRemote).toBeNull()
 })
+
+it('rejects invalid config field types with the file and property before pushing', async () => {
+  const filepath = path.join(repo, 'config', 'pushup.yaml')
+  fs.writeFileSync(filepath, 'format: [BRANCH]\n')
+
+  const result = await run('123')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(`${filepath}.format: expected a string`)
+  expect(result.stdout).not.toContain('$ git push')
+})
+
+it('rejects malformed generated branch names before pushing', async () => {
+  const result = await run('123', '--format', 'bad..branch')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('Invalid generated branch name "bad..branch"')
+  expect(result.stdout).not.toContain('$ git push')
+})
+
+it('blocks detached HEAD instead of generating a deletion refspec', async () => {
+  git('-C', repo, 'checkout', '--quiet', '--detach')
+
+  const result = await run('123', '--format', 'TICKET')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('Cannot push from detached HEAD')
+  expect(result.stdout).not.toContain('$ git push')
+  expect(git('--git-dir', remote, 'for-each-ref', '--format=%(refname)')).toBe(
+    '',
+  )
+})

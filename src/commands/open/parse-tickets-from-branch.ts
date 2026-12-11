@@ -1,3 +1,5 @@
+import {escapeRegExp} from '../../util'
+
 /**
  * Search through a branch name for possible ticket numbers.
  * If the passed prefix can be found, only ticket numbers including
@@ -15,11 +17,12 @@ export function parseTicketsFromBranch({
 }) {
   if (!branch) return []
 
-  const ticketsWithPrefixes = branch.match(
-    new RegExp(`(${ticketPrefix}\\d+)`, 'g'),
-  )
-
-  if (ticketsWithPrefixes) return ticketsWithPrefixes
+  if (ticketPrefix) {
+    const ticketsWithPrefixes = branch.match(
+      new RegExp(`${escapeRegExp(ticketPrefix)}\\d+`, 'g'),
+    )
+    if (ticketsWithPrefixes) return ticketsWithPrefixes
+  }
 
   const ticketsWithLoneNumbers = branch.match(/\d+/g)
   return ticketsWithLoneNumbers ? ticketsWithLoneNumbers : []

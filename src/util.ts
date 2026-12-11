@@ -75,10 +75,33 @@ export async function getCurrentBranchName() {
       'branch',
       '--show-current',
     ])
+    if (!localBranchName) {
+      throw new CliError(
+        'Cannot push from detached HEAD. Switch to a local branch first.',
+      )
+    }
     return localBranchName
-  } catch (e) {
-    error(e)
-    process.exit(1)
+  } catch (cause) {
+    if (cause instanceof CliError) throw cause
+    throw new CliError(
+      'Could not read the current branch. Run pushup inside a Git repository.',
+    )
+  }
+}
+
+export async function validateBranchName(branch: string) {
+  try {
+    const {stdout} = await execa('git', [
+      'check-ref-format',
+      '--branch',
+      branch,
+    ])
+    if (stdout !== branch)
+      throw new Error('Branch shorthand is not a literal name')
+  } catch {
+    throw new CliError(
+      `Invalid generated branch name ${JSON.stringify(branch)}. Check format, ticket, and initials.`,
+    )
   }
 }
 
