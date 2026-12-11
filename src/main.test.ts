@@ -149,3 +149,35 @@ it('fails on invalid open configuration instead of reporting success', async () 
   expect(result.exitCode).toBe(1)
   expect(result.stderr).toContain('No ticketUrl could be found')
 })
+
+it('does not offer branches on another remote or longer ticket matches for deletion', async () => {
+  const otherRemote = path.join(directory, 'other.git')
+  git('init', '--quiet', '--bare', otherRemote)
+  git('-C', repo, 'remote', 'add', 'other', otherRemote)
+  git('-C', repo, 'push', '--quiet', 'other', 'HEAD:refs/heads/TEST-123')
+  git('-C', repo, 'push', '--quiet', 'up', 'HEAD:refs/heads/TEST-1234')
+
+  const result = await run('delete', '123', '--remote', 'up')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('No branch matching ticket 123')
+  expect(
+    git('--git-dir', otherRemote, 'rev-parse', 'refs/heads/TEST-123'),
+  ).toBe(git('-C', repo, 'rev-parse', 'HEAD'))
+})
+
+it('does not offer a remote symbolic HEAD for deletion', async () => {
+  git('-C', repo, 'push', '--quiet', 'up', 'HEAD:refs/heads/main')
+  git(
+    '-C',
+    repo,
+    'symbolic-ref',
+    'refs/remotes/up/HEAD',
+    'refs/remotes/up/main',
+  )
+
+  const result = await run('delete', 'HEAD')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('No branch matching ticket HEAD')
+})

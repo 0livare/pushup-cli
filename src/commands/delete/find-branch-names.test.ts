@@ -3,162 +3,104 @@ import {findBranchNames} from './find-branch-names'
 import * as create from '../create/create-branch-name'
 import * as util from '../../util'
 
-function mockRemoteBranches(branches: string[]) {
-  spyOn(util, 'getRemoteGitBranches').mockResolvedValueOnce(branches)
-}
-
-function mockRemoteTrackingBranch(name: string) {
-  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(name)
-}
-
 beforeEach(() => {
-  spyOn(create, 'createBranchName').mockResolvedValue('')
+  spyOn(create, 'createBranchName').mockResolvedValue('zo-myBranch')
   spyOn(util, 'getRemoteGitBranches').mockResolvedValue([])
   spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue(null)
 })
 
 afterEach(() => mock.restore())
 
-it('finds exact match from single remote branch', async () => {
-  mockRemoteBranches(['ZACH-123'])
+it('only queries branches from the selected remote', async () => {
+  await findBranchNames({gitRemote: 'up', ticketId: '123'})
 
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toHaveLength(1)
-  expect(result).toContain('ZACH-123')
+  expect(util.getRemoteGitBranches).toHaveBeenCalledWith('up')
 })
 
-it('finds exact match from multiple remote branches', async () => {
-  mockRemoteBranches(['ZACH-123', 'ZACH-456', 'ZACH-789'])
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '456',
-  })
+it('finds every full ticket match without matching longer ticket IDs', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue([
+    'zo/TEST-123-first',
+    'TEST-123-second',
+    'TEST-1234',
+    'TEST-123abc',
+    'MYTEST-123',
+    'OTHER-123',
+  ])
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('unrelated')
 
-  expect(result).toHaveLength(1)
-  expect(result).toContain('ZACH-456')
+  expect(
+    await findBranchNames({
+      gitRemote: 'up',
+      ticketPrefix: 'TEST-',
+      ticketId: '123',
+    }),
+  ).toEqual(['zo/TEST-123-first', 'TEST-123-second'])
 })
 
-it('suggests partial match from a single remote branch', async () => {
-  mockRemoteBranches(['FOO-123'])
+it('falls back to complete numeric matches when the configured prefix is absent', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue([
+    'FOO-123',
+    'BAR-123',
+    'FOO-1234',
+    '123abc',
+  ])
 
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toHaveLength(1)
-  expect(result).toContain('FOO-123')
+  expect(
+    await findBranchNames({
+      gitRemote: 'up',
+      ticketPrefix: 'TEST-',
+      ticketId: '123',
+    }),
+  ).toEqual(['FOO-123', 'BAR-123'])
 })
 
-it('suggests partial match from multiple remote branches', async () => {
-  mockRemoteBranches(['FOO-123', 'FOO-456', 'FOO-789'])
+it('treats ticket prefixes as literal text', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue(['A+B-12', 'AAAB-12'])
 
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toHaveLength(1)
-  expect(result).toContain('FOO-123')
+  expect(
+    await findBranchNames({
+      gitRemote: 'up',
+      ticketPrefix: 'A+B-',
+      ticketId: '12',
+    }),
+  ).toEqual(['A+B-12'])
 })
 
-it('keeps every partial branch match', async () => {
-  mockRemoteBranches(['FOO-123', 'BAR-123'])
+it('does not offer an unrelated upstream when a ticket was specified', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue([
+    'unrelated',
+    'TEST-999',
+  ])
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('unrelated')
 
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toEqual(['FOO-123', 'BAR-123'])
+  expect(await findBranchNames({gitRemote: 'up', ticketId: '123'})).toEqual([])
 })
 
-it('finds a match when no ticket information is available', async () => {
-  mockRemoteBranches(['zp-myBranch'])
-  spyOn(create, 'createBranchName').mockResolvedValueOnce('zp-myBranch')
+it('suggests the selected remote upstream and generated branch without a ticket', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue([
+    'tracked',
+    'zo-myBranch',
+  ])
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('tracked')
 
-  const result = await findBranchNames({
-    format: 'zp-BRANCH-TICKET',
-  })
-
-  expect(result).toHaveLength(1)
-  expect(result).toContain('zp-myBranch')
+  expect(await findBranchNames({gitRemote: 'up'})).toEqual([
+    'tracked',
+    'zo-myBranch',
+  ])
+  expect(util.getCurrentRemoteTrackingBranch).toHaveBeenCalledWith('up')
 })
 
-it('does not suggest deleting a branch that does not exist', async () => {
-  // Note: Do not mock remote branches
-  spyOn(create, 'createBranchName').mockResolvedValueOnce('zp-myBranch')
+it('does not suggest upstreams absent from the selected remote', async () => {
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue(
+    'other-remote-branch',
+  )
 
-  const result = await findBranchNames({
-    format: 'zp-BRANCH-TICKET',
-  })
-
-  expect(result).toHaveLength(0)
+  expect(await findBranchNames({gitRemote: 'up'})).toEqual([])
 })
 
-it('suggests deleting remote tracking branch', async () => {
-  mockRemoteTrackingBranch('remoteTrackingBranch')
-  const result = await findBranchNames({})
+it('deduplicates upstream and generated branch matches', async () => {
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue(['zo-myBranch'])
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('zo-myBranch')
 
-  expect(result).toHaveLength(1)
-  expect(result).toContain('remoteTrackingBranch')
-})
-
-it('suggests remote tracking branch and also an exact ticket match', async () => {
-  mockRemoteTrackingBranch('remoteTrackingBranch')
-  mockRemoteBranches(['ZACH-123'])
-
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toHaveLength(2)
-  expect(result).toContain('ZACH-123')
-  expect(result).toContain('remoteTrackingBranch')
-})
-
-it('suggests remote tracking branch and also a partial ticket match', async () => {
-  mockRemoteTrackingBranch('remoteTrackingBranch')
-  mockRemoteBranches(['FOO-123', 'FOO-456', 'FOO-789'])
-
-  const result = await findBranchNames({
-    ticketPrefix: 'ZACH-',
-    ticketId: '123',
-  })
-
-  expect(result).toHaveLength(2)
-  expect(result).toContain('FOO-123')
-  expect(result).toContain('remoteTrackingBranch')
-})
-
-it('suggests remote tracking branch and also created branch name', async () => {
-  mockRemoteTrackingBranch('remoteTrackingBranch')
-  mockRemoteBranches(['zp-myBranch'])
-  spyOn(create, 'createBranchName').mockResolvedValueOnce('zp-myBranch')
-
-  const result = await findBranchNames({
-    format: 'zp-BRANCH-TICKET',
-  })
-
-  expect(result).toHaveLength(2)
-  expect(result).toContain('zp-myBranch')
-  expect(result).toContain('remoteTrackingBranch')
-})
-
-it("doesn't return duplicate branch names", async () => {
-  mockRemoteTrackingBranch('zp-myBranch')
-  mockRemoteBranches(['zp-myBranch'])
-  spyOn(create, 'createBranchName').mockResolvedValueOnce('zp-myBranch')
-
-  const result = await findBranchNames({
-    format: 'zp-BRANCH-TICKET',
-  })
-
-  expect(result).toHaveLength(1)
-  expect(result).toContain('zp-myBranch')
+  expect(await findBranchNames({gitRemote: 'up'})).toEqual(['zo-myBranch'])
 })

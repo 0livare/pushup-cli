@@ -171,6 +171,8 @@ Any unknown options will be passed along to `git`.
 
 Automatically delete the remote git branch corresponding to a particular ticket number. If a ticket number is not supplied, a best guess is made and suggested to you when possible.
 
+Only locally known branches on the selected remote are considered; run `git fetch <remote>` to refresh them. Ticket matching respects boundaries (`123` does not match `1234`), and multiple matches require a selection. When a ticket is supplied, unrelated upstream branches are not suggested. Without a ticket, only existing upstream/generated branches on the selected remote are suggested. Symbolic remote `HEAD` refs are excluded.
+
 Supports the following options:
 
 - `--format`

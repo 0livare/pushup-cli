@@ -49,17 +49,23 @@ export async function getGitRoot(cwd: string) {
   }
 }
 
-export async function getRemoteGitBranches() {
+export async function getRemoteGitBranches(remote: string) {
+  const prefix = `refs/remotes/${remote}/`
   try {
-    const {stdout: rawRemoteBranches} = await execa('git', ['branch', '-r'])
+    const {stdout} = await execa('git', [
+      'for-each-ref',
+      '--format=%(refname)%00%(symref)',
+      '--',
+      prefix,
+    ])
 
-    // Git prints remote branch prefixed with the remote
-    // e.g. origin/foobar
-    return rawRemoteBranches
+    return stdout
       .split('\n')
-      .map(remoteBranch => removeRemoteFromBranchName(remoteBranch))
+      .map(line => line.split('\0'))
+      .filter(([ref, symref]) => ref.startsWith(prefix) && !symref)
+      .map(([ref]) => ref.slice(prefix.length))
   } catch (e) {
-    return []
+    throw new CliError(`Could not list branches for remote "${remote}".`)
   }
 }
 
@@ -76,7 +82,7 @@ export async function getCurrentBranchName() {
   }
 }
 
-export async function getCurrentRemoteTrackingBranch() {
+export async function getCurrentRemoteTrackingBranch(remote?: string) {
   try {
     // e.g. origin/foo
     const {stdout: remoteTrackingBranch} = await execa('git', [
@@ -86,6 +92,12 @@ export async function getCurrentRemoteTrackingBranch() {
       '@{u}',
     ])
 
+    if (remote) {
+      return remoteTrackingBranch.startsWith(`${remote}/`)
+        ? remoteTrackingBranch.slice(remote.length + 1)
+        : null
+    }
+
     return removeRemoteFromBranchName(remoteTrackingBranch)
   } catch (e) {
     return null
@@ -94,6 +106,10 @@ export async function getCurrentRemoteTrackingBranch() {
 
 function removeRemoteFromBranchName(branchName: string) {
   return branchName.substring(branchName.indexOf('/') + 1)
+}
+
+export function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 export function ticketIdPrefixToNumber({
