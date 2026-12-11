@@ -1,27 +1,24 @@
-const {getConfig, defaultOptions} = require('./config')
+import {afterEach, beforeEach, expect, it, mock, spyOn} from 'bun:test'
+import os from 'node:os'
+import {getConfig, defaultOptions} from './config'
+import * as configFiles from './config-files'
+import * as util from './util'
+import type {Config, ConfigFile, PushupOptions} from './types'
 
-jest.mock('./util', () => ({
-  ...jest.requireActual('./util'),
-  getGitRemotes: jest.fn().mockResolvedValue([]),
-  getGitRoot: jest.fn().mockResolvedValue(null),
-}))
-const {getGitRemotes} = require('./util')
-
-jest.mock('cosmiconfig')
-const cosmiConfig = require('cosmiconfig')
-const search = jest.fn()
-cosmiConfig.cosmiconfigSync.mockReturnValue({search})
-
-process.cwd = jest.fn()
+const search = mock((): {config: ConfigFile; filepath: string} | null => null)
 
 beforeEach(() => {
-  process.cwd.mockReturnValue('/home/dev/repo')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/repo')
+  spyOn(os, 'homedir').mockReturnValue('/home')
+  spyOn(util, 'getGitRemotes').mockResolvedValue([])
+  spyOn(configFiles, 'findConfigs').mockImplementation(async () => ({
+    local: search(),
+    home: search(),
+  }))
   search.mockReset()
 })
 
-jest.mock('os')
-const os = require('os')
-os.homedir.mockReturnValue('/home')
+afterEach(() => mock.restore())
 
 const testConfig = {
   format: 'format',
@@ -31,11 +28,13 @@ const testConfig = {
   initials: 'zp',
 }
 
-function prefixObjectValues(object, prefix) {
-  return Object.entries(object).reduce((accum, [key, val]) => {
-    accum[key] = prefix + val
-    return accum
-  }, {})
+function prefixObjectValues<T extends Record<string, string>>(
+  object: T,
+  prefix: string,
+): T {
+  return Object.fromEntries(
+    Object.entries(object).map(([key, value]) => [key, prefix + value]),
+  ) as T
 }
 
 const projectTestConfig = {
@@ -46,12 +45,20 @@ const projectTestConfig = {
   },
 }
 
-function mockConfigFile(config) {
+function mockConfigFile(config: ConfigFile | null) {
   search.mockReturnValueOnce(config ? {config, filepath: 'mock'} : null)
 }
 
-function expectConfigsToMatch({expected, result}) {
-  for (const key in defaultOptions) {
+function expectConfigsToMatch({
+  expected,
+  result,
+}: {
+  expected: PushupOptions
+  result: Config
+}) {
+  for (const key of Object.keys(
+    defaultOptions,
+  ) as (keyof typeof defaultOptions)[]) {
     if (expected[key] === undefined) continue
     expect(key + '__' + result[key]).toBe(key + '__' + expected[key])
   }
@@ -71,46 +78,44 @@ it.each([null, {format: 'BRANCH'}])(
   'uses the first git remote when gitRemote is omitted from config %p',
   async config => {
     mockConfigFile(config)
-    process.cwd.mockReturnValue('/home/dev/repo')
-    getGitRemotes.mockResolvedValueOnce(['upstream', 'origin'])
+    spyOn(process, 'cwd').mockReturnValue('/home/dev/repo')
+    spyOn(util, 'getGitRemotes').mockResolvedValueOnce(['upstream', 'origin'])
 
     const result = await getConfig({})
 
     expect(result.gitRemote).toBe('upstream')
-    expect(getGitRemotes).toHaveBeenLastCalledWith('/home/dev/repo')
+    expect(util.getGitRemotes).toHaveBeenLastCalledWith('/home/dev/repo')
   },
 )
 
 it('preserves an explicitly configured remote', async () => {
   mockConfigFile(testConfig)
-  getGitRemotes.mockClear()
 
   const result = await getConfig({})
 
   expect(result.gitRemote).toBe(testConfig.gitRemote)
-  expect(getGitRemotes).not.toHaveBeenCalled()
+  expect(util.getGitRemotes).not.toHaveBeenCalled()
 })
 
 it('accepts a CLI remote without a config file', async () => {
   mockConfigFile(null)
-  getGitRemotes.mockClear()
 
   const result = await getConfig({gitRemote: 'custom'})
 
   expect(result.gitRemote).toBe('custom')
-  expect(getGitRemotes).not.toHaveBeenCalled()
+  expect(util.getGitRemotes).not.toHaveBeenCalled()
 })
 
 it('returns ticket cli option as ticketId when no config is found', async () => {
   mockConfigFile(null)
-  const result = await getConfig({ticket: 1234})
-  expect(result.ticketId).toBe(1234)
+  const result = await getConfig({ticket: '1234'})
+  expect(result.ticketId).toBe('1234')
 })
 
 it('returns ticket cli option as ticketId when config is found', async () => {
   mockConfigFile(testConfig)
-  const result = await getConfig({ticket: 1234})
-  expect(result.ticketId).toBe(1234)
+  const result = await getConfig({ticket: '1234'})
+  expect(result.ticketId).toBe('1234')
 })
 
 it('overrides defaults with config', async () => {
@@ -125,7 +130,7 @@ it('overrides defaults with config', async () => {
 
 it('overrides config with projects', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project1')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project1')
 
   const result = await getConfig({})
   const configForProject = projectTestConfig.projects['/home/dev/project1']
@@ -140,7 +145,7 @@ it('maps "~" in a path to the user\'s home dir', async () => {
   mockConfigFile(projectTestConfig)
   // Note: "/home" here matches the value that was mocked
   // to the `os` module above.
-  process.cwd.mockReturnValue('/home/dev/project2')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2')
 
   const result = await getConfig({})
   const configForProject = projectTestConfig.projects['~/dev/project2']
@@ -153,7 +158,7 @@ it('maps "~" in a path to the user\'s home dir', async () => {
 
 it('resolves the correct project when cwd is a sub-directory', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project1/foo/bar')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project1/foo/bar')
 
   const result = await getConfig({})
   const configForProject = projectTestConfig.projects['/home/dev/project1']
@@ -166,7 +171,7 @@ it('resolves the correct project when cwd is a sub-directory', async () => {
 
 it('falls back to other config values if project is not present', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/other-project')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/other-project')
 
   const result = await getConfig({})
 
@@ -178,12 +183,9 @@ it('falls back to other config values if project is not present', async () => {
 
 it('overrides projects with CLI options', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project2')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2')
 
-  const cliOptions = Object.entries(testConfig).reduce((accum, [key, val]) => {
-    accum[key] = 'cli-' + val
-    return accum
-  }, {})
+  const cliOptions = prefixObjectValues(testConfig, 'cli-')
 
   const result = await getConfig(cliOptions)
 
@@ -202,8 +204,7 @@ it('passes through unknown CLI options', async () => {
 })
 
 it('fetches backup values from home config when project config is present', async () => {
-  const testConfigNoInitials = {...testConfig}
-  delete testConfigNoInitials.initials
+  const {initials, ...testConfigNoInitials} = testConfig
 
   search.mockClear()
   mockConfigFile(testConfigNoInitials) // Project config
@@ -230,7 +231,7 @@ it('overrides home config values with project config values when both are presen
 it('uses matching home project settings when a repo config also exists', async () => {
   mockConfigFile({ticketPrefix: 'REPO-'})
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project2/src')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2/src')
 
   const result = await getConfig({})
 
@@ -242,7 +243,7 @@ it('uses matching home project settings when a repo config also exists', async (
 it('uses home project settings when no repo config exists', async () => {
   mockConfigFile(null)
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project2/src')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2/src')
 
   const result = await getConfig({})
 
@@ -251,7 +252,7 @@ it('uses home project settings when no repo config exists', async () => {
 
 it('does not match project paths by partial directory name', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('/home/dev/project2-other')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2-other')
 
   const result = await getConfig({})
 

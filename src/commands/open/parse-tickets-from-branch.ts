@@ -6,7 +6,13 @@
  * @returns {string[]} An array of strings of the possible ticket
  * matches or null if no possible matches were found
  */
-function parseTicketsFromBranch({ticketPrefix, branch}) {
+export function parseTicketsFromBranch({
+  ticketPrefix,
+  branch,
+}: {
+  ticketPrefix?: string | null
+  branch?: string | null
+}) {
   if (!branch) return []
 
   const ticketsWithPrefixes = branch.match(
@@ -18,5 +24,3 @@ function parseTicketsFromBranch({ticketPrefix, branch}) {
   const ticketsWithLoneNumbers = branch.match(/\d+/g)
   return ticketsWithLoneNumbers ? ticketsWithLoneNumbers : []
 }
-
-module.exports = parseTicketsFromBranch

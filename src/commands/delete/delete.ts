@@ -1,10 +1,16 @@
-const chalk = require('chalk')
-const inquirer = require('inquirer')
-const createGitArgs = require('./create-git-args')
-const {executeGitCommand} = require('../../util')
-const {getConfig} = require('../../config')
+import chalk from 'chalk'
+import inquirer from 'inquirer'
+import type {Command} from 'commander'
+import {createGitArgs} from './create-git-args'
+import {executeGitCommand} from '../../util'
+import {getConfig} from '../../config'
+import type {PushupOptions} from '../../types'
 
-async function deleteBranch(ticketIdArg, options, commander) {
+export async function deleteBranch(
+  ticketIdArg: string | undefined,
+  options: PushupOptions,
+  commander: Command,
+) {
   const config = await getConfig(options, commander)
   const {ticketId: ticketIdOption, unknownOptions} = config
 
@@ -25,5 +31,3 @@ async function deleteBranch(ticketIdArg, options, commander) {
 
   await executeGitCommand([...gitArgs, ...unknownOptions])
 }
-
-module.exports = deleteBranch

@@ -1,8 +1,8 @@
-const os = require('os')
-const path = require('path')
-const {cosmiconfigSync} = require('cosmiconfig')
-const JSON5 = require('json5')
-const {getGitRoot} = require('./util')
+import os from 'node:os'
+import path from 'node:path'
+import {cosmiconfigSync} from 'cosmiconfig'
+import JSON5 from 'json5'
+import {getGitRoot} from './util'
 
 const extensions = ['json', 'json5', 'jsonc', 'yaml', 'yml', 'js', 'cjs']
 const configNames = [
@@ -11,7 +11,7 @@ const configNames = [
   ...extensions.map(extension => `pushup.config.${extension}`),
 ]
 
-function searchConfig(directory, includeConfigDirectory) {
+function searchConfig(directory: string, includeConfigDirectory: boolean) {
   const searchPlaces = ['package.json', ...configNames]
   if (includeConfigDirectory) {
     searchPlaces.push(
@@ -30,7 +30,7 @@ function searchConfig(directory, includeConfigDirectory) {
   }).search(directory)
 }
 
-async function findConfigs() {
+export async function findConfigs() {
   const cwd = process.cwd()
   const root = path.resolve((await getGitRoot(cwd)) || cwd)
   const home = path.resolve(os.homedir())
@@ -40,5 +40,3 @@ async function findConfigs() {
     home: searchConfig(home, false),
   }
 }
-
-module.exports = findConfigs

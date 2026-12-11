@@ -1,14 +1,18 @@
-const fs = require('fs')
-const os = require('os')
-const path = require('path')
-const {execFileSync} = require('child_process')
-const findConfigs = require('./config-files')
-const {getConfig} = require('./config')
+import {afterEach, beforeEach, expect, it, mock, spyOn} from 'bun:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {execFileSync} from 'node:child_process'
+import inquirer from 'inquirer'
+import {findConfigs} from './config-files'
+import {getConfig} from './config'
+import {checkForExistingConfig} from './commands/init/check-for-existing-config'
 
-let directory
-let home
-let repo
-let nested
+let directory: string
+let home: string
+let repo: string
+let nested: string
+let workingDirectory: string
 
 beforeEach(() => {
   directory = fs.realpathSync(
@@ -19,16 +23,17 @@ beforeEach(() => {
   nested = path.join(repo, 'src', 'nested')
   fs.mkdirSync(nested, {recursive: true})
   execFileSync('git', ['init', '--quiet', repo])
-  jest.spyOn(os, 'homedir').mockReturnValue(home)
-  jest.spyOn(process, 'cwd').mockReturnValue(nested)
+  workingDirectory = nested
+  spyOn(os, 'homedir').mockReturnValue(home)
+  spyOn(process, 'cwd').mockImplementation(() => workingDirectory)
 })
 
 afterEach(() => {
-  jest.restoreAllMocks()
+  mock.restore()
   fs.rmSync(directory, {recursive: true, force: true})
 })
 
-function writeConfig(filename, content, base = repo) {
+function writeConfig(filename: string, content: string, base = repo) {
   const filepath = path.join(base, filename)
   fs.mkdirSync(path.dirname(filepath), {recursive: true})
   fs.writeFileSync(filepath, content)
@@ -57,8 +62,8 @@ it.each(
 
     const {local} = await findConfigs()
 
-    expect(local.filepath).toBe(filepath)
-    expect(local.config.ticketPrefix).toBe('TEST-')
+    expect(local?.filepath).toBe(filepath)
+    expect(local?.config.ticketPrefix).toBe('TEST-')
   },
 )
 
@@ -70,9 +75,9 @@ it.each(formats)(
 
     const {local, home: homeConfig} = await findConfigs()
 
-    expect(local.filepath).toBe(filepath)
-    expect(local.config.ticketPrefix).toBe('TEST-')
-    expect(homeConfig.config.ticketPrefix).toBe('HOME-')
+    expect(local?.filepath).toBe(filepath)
+    expect(local?.config.ticketPrefix).toBe('TEST-')
+    expect(homeConfig?.config.ticketPrefix).toBe('HOME-')
   },
 )
 
@@ -83,7 +88,7 @@ it.each(['config/.pushuprc.yaml', 'config/pushup.config.yaml'])(
 
     const {local} = await findConfigs()
 
-    expect(local.config.ticketPrefix).toBe('TEST-')
+    expect(local?.config.ticketPrefix).toBe('TEST-')
   },
 )
 
@@ -92,7 +97,7 @@ it('preserves extensionless YAML config support', async () => {
 
   const {local} = await findConfigs()
 
-  expect(local.config.ticketPrefix).toBe('TEST-')
+  expect(local?.config.ticketPrefix).toBe('TEST-')
 })
 
 it('preserves the pushup property in package.json', async () => {
@@ -100,7 +105,7 @@ it('preserves the pushup property in package.json', async () => {
 
   const {local} = await findConfigs()
 
-  expect(local.config.ticketPrefix).toBe('TEST-')
+  expect(local?.config.ticketPrefix).toBe('TEST-')
 })
 
 it('prefers repo root config to config/ and nested directory configs', async () => {
@@ -110,7 +115,7 @@ it('prefers repo root config to config/ and nested directory configs', async () 
 
   const {local} = await findConfigs()
 
-  expect(local.config.ticketPrefix).toBe('ROOT-')
+  expect(local?.config.ticketPrefix).toBe('ROOT-')
 })
 
 it('fills missing repo values from home, with CLI taking precedence', async () => {
@@ -134,7 +139,7 @@ it('loads home config when there is no repo config', async () => {
     '{"ticketPrefix": "HOME-"}',
     home,
   )
-  const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+  const log = spyOn(console, 'log').mockImplementation(() => {})
 
   const config = await getConfig({})
 
@@ -144,11 +149,9 @@ it('loads home config when there is no repo config', async () => {
 })
 
 it('warns during init when a config/ JSONC config already exists', async () => {
-  const inquirer = require('inquirer')
-  const prompt = jest
-    .spyOn(inquirer, 'prompt')
-    .mockResolvedValue({createNewFile: true})
-  const checkForExistingConfig = require('./commands/init/check-for-existing-config')
+  const prompt = spyOn(inquirer, 'prompt').mockResolvedValue({
+    createNewFile: true,
+  })
   const filepath = writeConfig(
     'config/pushup.jsonc',
     '{"ticketPrefix": "TEST-",}',
@@ -157,11 +160,17 @@ it('warns during init when a config/ JSONC config already exists', async () => {
   await checkForExistingConfig()
 
   expect(prompt).toHaveBeenCalledTimes(1)
-  expect(prompt.mock.calls[0][0][0].message).toContain(filepath)
+  expect(prompt).toHaveBeenCalledWith([
+    expect.objectContaining({message: expect.stringContaining(filepath)}),
+  ])
 })
 
 it('does not load configs from directories above the repo or home', async () => {
-  writeConfig('.pushuprc.json', '{"ticketPrefix": "PARENT-"}', path.dirname(repo))
+  writeConfig(
+    '.pushuprc.json',
+    '{"ticketPrefix": "PARENT-"}',
+    path.dirname(repo),
+  )
   writeConfig('.pushuprc.json', '{"ticketPrefix": "PARENT-"}', directory)
 
   expect(await findConfigs()).toEqual({local: null, home: null})
@@ -170,7 +179,7 @@ it('does not load configs from directories above the repo or home', async () => 
 it('uses the working directory outside Git and still loads home defaults', async () => {
   const outside = path.join(directory, 'outside')
   fs.mkdirSync(outside)
-  process.cwd.mockReturnValue(outside)
+  workingDirectory = outside
   writeConfig('pushup.config.jsonc', '{"ticketPrefix": "LOCAL-",}', outside)
   writeConfig('.pushuprc.yml', 'initials: home\n', home)
 
@@ -181,13 +190,13 @@ it('uses the working directory outside Git and still loads home defaults', async
 })
 
 it('loads home config once when running in the home directory', async () => {
-  process.cwd.mockReturnValue(home)
+  workingDirectory = home
   writeConfig('.pushuprc.yaml', 'initials: home\n', home)
 
   const {local, home: homeConfig} = await findConfigs()
 
   expect(local).toBeNull()
-  expect(homeConfig.config.initials).toBe('home')
+  expect(homeConfig?.config.initials).toBe('home')
 })
 
 it.each(['json', 'json5', 'jsonc', 'yaml'])(

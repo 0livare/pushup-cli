@@ -1,9 +1,11 @@
-const path = require('path')
-const chalk = require('chalk')
-const findConfigs = require('./config-files')
-const {getGitRemotes, resolveHomePath} = require('./util')
+import path from 'node:path'
+import chalk from 'chalk'
+import type {Command} from 'commander'
+import {findConfigs} from './config-files'
+import {getGitRemotes, resolveHomePath} from './util'
+import type {Config, ConfigFile, PushupOptions} from './types'
 
-const defaultOptions = {
+export const defaultOptions = {
   ticketPrefix: '',
   gitRemote: 'origin',
   format: 'TICKET-BRANCH',
@@ -15,11 +17,15 @@ const defaultOptions = {
  * Determine the correct config by combining commander options,
  * the applicable config file, and the defaults.
  */
-async function getConfig(cliOptions, commander) {
+export async function getConfig(
+  cliOptions: PushupOptions,
+  commander?: Pick<Command, 'args'>,
+): Promise<Config> {
   // Commander.args contains positional arguments and
   // any unknown options because they're not interpreted
   // as options
-  const unknownOptions = commander?.args.filter(arg => arg.startsWith('-'))
+  const unknownOptions =
+    commander?.args.filter(arg => arg.startsWith('-')) ?? []
 
   const {local, home} = await findConfigs()
   const configSearchResult = local || home
@@ -27,9 +33,7 @@ async function getConfig(cliOptions, commander) {
   if (!configSearchResult?.config) {
     console.log(chalk.gray(`No config found`))
   } else {
-    console.log(
-      chalk.gray(`Using config from ${configSearchResult.filepath}`),
-    )
+    console.log(chalk.gray(`Using config from ${configSearchResult.filepath}`))
   }
 
   if (local?.config && home?.config) {
@@ -52,14 +56,14 @@ async function getConfig(cliOptions, commander) {
   return {...defaultOptions, ...config}
 }
 
-function configForProject(config = {}) {
+function configForProject(config: ConfigFile = {}) {
   const {projects, ...options} = config ?? {}
   const cwd = path.resolve(process.cwd())
   const project = Object.entries(projects ?? {})
-    .map(([projectPath, projectConfig]) => [
-      path.resolve(resolveHomePath(projectPath)),
-      projectConfig,
-    ])
+    .map(
+      ([projectPath, projectConfig]) =>
+        [path.resolve(resolveHomePath(projectPath)), projectConfig] as const,
+    )
     .sort(([first], [second]) => second.length - first.length)
     .find(([projectPath]) => {
       const relative = path.relative(projectPath, cwd)
@@ -72,5 +76,3 @@ function configForProject(config = {}) {
 
   return {...options, ...project?.[1]}
 }
-
-module.exports = {getConfig, defaultOptions}

@@ -1,7 +1,8 @@
-const {getCurrentBranchName} = require('../../util')
-const createBranchName = require('./create-branch-name')
+import {getCurrentBranchName} from '../../util'
+import {createBranchName} from './create-branch-name'
+import type {Config} from '../../types'
 
-async function createGitArgs(config) {
+export async function createGitArgs(config: Config) {
   const localBranchName = await getCurrentBranchName()
   const remoteBranchName = await createBranchName(config)
   return [
@@ -11,5 +12,3 @@ async function createGitArgs(config) {
     `${localBranchName}:${remoteBranchName}`,
   ]
 }
-
-module.exports = createGitArgs

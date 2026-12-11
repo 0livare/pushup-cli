@@ -1,14 +1,20 @@
-const createGitArgs = require('./create-git-args')
-const {executeGitCommand} = require('../../util')
-const {getConfig} = require('../../config')
-const deleteCommand = require('../delete')
+import type {Command} from 'commander'
+import {createGitArgs} from './create-git-args'
+import {executeGitCommand} from '../../util'
+import {getConfig} from '../../config'
+import {deleteBranch} from '../delete/delete'
+import type {PushupOptions} from '../../types'
 
-async function create(ticketIdArg, options, commander) {
+export async function create(
+  ticketIdArg: string | undefined,
+  options: PushupOptions,
+  commander: Command,
+) {
   // Oop - we're not actually creating a branch here, we're deleting one.
   // This is useful when the user runs `pushup` without a command, which
   // receives `create` as the default command.
   if (options.delete) {
-    deleteCommand(ticketIdArg, options, commander)
+    await deleteBranch(ticketIdArg, options, commander)
     return
   }
 
@@ -21,5 +27,3 @@ async function create(ticketIdArg, options, commander) {
   })
   await executeGitCommand([...gitArgs, ...unknownOptions])
 }
-
-module.exports = create

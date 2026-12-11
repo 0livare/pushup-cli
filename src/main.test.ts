@@ -1,0 +1,117 @@
+import {afterEach, beforeEach, expect, it} from 'bun:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {execFileSync} from 'node:child_process'
+
+let directory: string
+let home: string
+let repo: string
+let remote: string
+
+function git(...args: string[]) {
+  return execFileSync(
+    'git',
+    [
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'user.name=Pushup Test',
+      '-c',
+      'user.email=pushup-test@example.invalid',
+      ...args,
+    ],
+    {encoding: 'utf8'},
+  ).trim()
+}
+
+beforeEach(() => {
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pushup-cli-test-'))
+  home = path.join(directory, 'home')
+  repo = path.join(directory, 'repo')
+  remote = path.join(directory, 'remote.git')
+  fs.mkdirSync(home)
+  git('init', '--quiet', '--bare', remote)
+  git('init', '--quiet', repo)
+  git('-C', repo, 'switch', '--quiet', '-c', 'local-branch')
+  git('-C', repo, 'commit', '--quiet', '--allow-empty', '-m', 'Test fixture')
+  git('-C', repo, 'remote', 'add', 'up', remote)
+  fs.mkdirSync(path.join(repo, 'config'))
+  fs.mkdirSync(path.join(repo, 'src', 'nested'), {recursive: true})
+  fs.writeFileSync(
+    path.join(repo, 'config', 'pushup.yaml'),
+    'format: INITIALS/TICKET-BRANCH\nticketPrefix: TEST-\n',
+  )
+  fs.writeFileSync(path.join(home, '.pushuprc.json5'), "{initials: 'zo',}")
+})
+
+afterEach(() => {
+  fs.rmSync(directory, {recursive: true, force: true})
+})
+
+async function run(...args: string[]) {
+  const child = Bun.spawn(
+    [process.execPath, path.join(import.meta.dir, 'main.ts'), ...args],
+    {
+      cwd: path.join(repo, 'src', 'nested'),
+      env: {
+        ...process.env,
+        HOME: home,
+        XDG_CONFIG_HOME: path.join(home, '.config'),
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+      },
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  )
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  return {stdout, stderr, exitCode}
+}
+
+it('runs the Bun entry point and pushes to the first remote with repo and home config', async () => {
+  const result = await run('123')
+
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain(
+    '$ git push up -u local-branch:zo/TEST-123-local-branch',
+  )
+  expect(
+    git(
+      '--git-dir',
+      remote,
+      'rev-parse',
+      'refs/heads/zo/TEST-123-local-branch',
+    ),
+  ).toBe(git('-C', repo, 'rev-parse', 'HEAD'))
+  expect(git('-C', repo, 'rev-parse', '--abbrev-ref', '@{u}')).toBe(
+    'up/zo/TEST-123-local-branch',
+  )
+})
+
+it('preserves --remote and unknown Git flags through the Bun entry point', async () => {
+  const otherRemote = path.join(directory, 'other.git')
+  git('init', '--quiet', '--bare', otherRemote)
+  git('-C', repo, 'remote', 'add', 'other', otherRemote)
+
+  const result = await run('456', '--remote', 'up', '--dry-run')
+
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain(
+    '$ git push up -u local-branch:zo/TEST-456-local-branch --dry-run',
+  )
+  expect(result.stderr).toContain('[new branch]')
+  expect(git('--git-dir', remote, 'for-each-ref', '--format=%(refname)')).toBe(
+    '',
+  )
+  expect(
+    git('--git-dir', otherRemote, 'for-each-ref', '--format=%(refname)'),
+  ).toBe('')
+})

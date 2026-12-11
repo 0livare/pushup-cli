@@ -1,17 +1,18 @@
-const {
+import {
   ticketIdPrefixToNumber,
   getCurrentRemoteTrackingBranch,
   getRemoteGitBranches,
-} = require('../../util')
-const createBranchName = require('../create/create-branch-name')
+} from '../../util'
+import {createBranchName} from '../create/create-branch-name'
+import type {PushupOptions} from '../../types'
 
-async function findBranchNames(config) {
+export async function findBranchNames(config: PushupOptions) {
   const {ticketId, ticketPrefix} = config
 
   const ticketNumber = ticketIdPrefixToNumber({ticketId, ticketPrefix})
   const remoteBranches = await getRemoteGitBranches()
 
-  const possibleRemoteBranchMatches = new Set()
+  const possibleRemoteBranchMatches = new Set<string>()
 
   const remoteTrackingBranch = await getCurrentRemoteTrackingBranch()
   if (remoteTrackingBranch) {
@@ -30,7 +31,9 @@ async function findBranchNames(config) {
         branch.includes(ticketId),
       )
 
-      possibleRemoteBranchMatches.add(...partialMatches)
+      for (const match of partialMatches) {
+        possibleRemoteBranchMatches.add(match)
+      }
     }
   } else {
     // If no ticket ID has been provided, then we should
@@ -49,5 +52,3 @@ async function findBranchNames(config) {
 
   return Array.from(possibleRemoteBranchMatches)
 }
-
-module.exports = findBranchNames

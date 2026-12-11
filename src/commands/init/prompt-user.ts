@@ -1,14 +1,21 @@
-const fs = require('fs')
-const os = require('os')
-const inquirer = require('inquirer')
-const chalk = require('chalk')
-const removeEmptyConfigValues = require('./remove-empty-config-values')
-const {getGitRemotes, resolveHomePath} = require('../../util')
+import fs from 'node:fs'
+import os from 'node:os'
+import inquirer from 'inquirer'
+import chalk from 'chalk'
+import {removeEmptyConfigValues} from './remove-empty-config-values'
+import {getGitRemotes, resolveHomePath} from '../../util'
+import type {ConfigFile, PushupOptions} from '../../types'
 
-const textEntryPoint = chalk.blue('--> ')
+export const textEntryPoint = chalk.blue('--> ')
 
-async function promptUser({cwd, options}) {
-  const {fileLocation} = await inquirer.prompt([
+export async function promptUser({
+  cwd,
+  options,
+}: {
+  cwd: string
+  options: PushupOptions
+}): Promise<ConfigFile & {fileLocation: string}> {
+  const {fileLocation} = await inquirer.prompt<{fileLocation: string}>([
     {
       name: 'fileLocation',
       type: 'list',
@@ -24,7 +31,7 @@ async function promptUser({cwd, options}) {
     return standardPrompt()
   }
 
-  const {addProjects} = await inquirer.prompt([
+  const {addProjects} = await inquirer.prompt<{addProjects: boolean}>([
     {
       name: 'addProjects',
       type: 'confirm',
@@ -37,15 +44,15 @@ async function promptUser({cwd, options}) {
   }
 
   let defineMoreProjects = true
-  const projects = {}
+  const projects: Record<string, PushupOptions> = {}
 
   while (defineMoreProjects) {
-    const {projectPath} = await inquirer.prompt([
+    const {projectPath} = await inquirer.prompt<{projectPath: string}>([
       {
         name: 'projectPath',
         type: 'input',
         message: `What's the path to this project?\n${textEntryPoint}`,
-        validate(enteredProjectPath) {
+        validate(enteredProjectPath: string) {
           const pathWithoutTilde = resolveHomePath(enteredProjectPath)
           return !enteredProjectPath || fs.existsSync(pathWithoutTilde)
             ? true
@@ -65,7 +72,7 @@ async function promptUser({cwd, options}) {
       projectSuffix: chalk.yellow(` for ${projectPath}`),
     })
 
-    const {anotherProject} = await inquirer.prompt([
+    const {anotherProject} = await inquirer.prompt<{anotherProject: boolean}>([
       {
         name: 'anotherProject',
         type: 'confirm',
@@ -77,7 +84,7 @@ async function promptUser({cwd, options}) {
     defineMoreProjects = anotherProject
   }
 
-  const {supplyDefault} = await inquirer.prompt([
+  const {supplyDefault} = await inquirer.prompt<{supplyDefault: boolean}>([
     {
       name: 'supplyDefault',
       type: 'confirm',
@@ -85,7 +92,7 @@ async function promptUser({cwd, options}) {
     },
   ])
 
-  let defaultConfig = {}
+  let defaultConfig: PushupOptions = {}
   if (supplyDefault) {
     defaultConfig = await promptForConfig({
       options,
@@ -112,11 +119,19 @@ async function promptUser({cwd, options}) {
   }
 }
 
-async function promptForConfig({cwd, options, projectSuffix}) {
-  const gitRemotes = cwd && (await getGitRemotes(cwd))
+async function promptForConfig({
+  cwd,
+  options,
+  projectSuffix,
+}: {
+  cwd?: string
+  options: PushupOptions
+  projectSuffix: string
+}): Promise<PushupOptions> {
+  const gitRemotes = cwd ? await getGitRemotes(cwd) : undefined
 
   // prettier-ignore
-  const answers = await inquirer.prompt([
+  const answers = await inquirer.prompt<PushupOptions>([
     {
       name: 'format',
       type: 'input',
@@ -133,7 +148,7 @@ async function promptForConfig({cwd, options, projectSuffix}) {
       name: 'initials',
       type: 'input',
       message: `What are the initials for your name?\n${textEntryPoint}`,
-      when: answers => !options.initials && answers.format.includes('INITIALS')
+      when: answers => !options.initials && (options.format || answers.format || '').includes('INITIALS')
     },
     {
       name: 'ticketPrefix',
@@ -143,14 +158,14 @@ async function promptForConfig({cwd, options, projectSuffix}) {
         chalk.gray('  Be sure to include a dash or other divider if it exists'), 
         textEntryPoint,
       ].join('\n'),
-      when: answers => !options.ticketPrefix && answers.format.includes('TICKET'),
+      when: answers => !options.ticketPrefix && (options.format || answers.format || '').includes('TICKET'),
     },
     {
       name: 'gitRemote',
       type: gitRemotes ? 'list' : 'input',
       message: `Which git remote should branches be pushed to by default${projectSuffix}?${gitRemotes ? '' : `\n${textEntryPoint}`}`,
       choices: gitRemotes,
-      when: !gitRemotes || gitRemotes.length > 1 && !options.gitRemote,
+      when: !options.gitRemote && (!gitRemotes || gitRemotes.length > 1),
     },
     {
       name: 'ticketUrl',
@@ -161,7 +176,7 @@ async function promptForConfig({cwd, options, projectSuffix}) {
         textEntryPoint,
       ].join('\n'),
       when: !options.ticketUrl,
-      validate(enteredTicketUrl) {
+      validate(enteredTicketUrl: string) {
         if (enteredTicketUrl && !enteredTicketUrl.includes('TICKET')) {
           return 'Your ticket URL must include "TICKET" as a placeholder for the ticket number'
         }
@@ -176,8 +191,6 @@ async function promptForConfig({cwd, options, projectSuffix}) {
 
   return {
     ...answers,
-    gitRemote: options.gitRemote || answers.gitRemote || gitRemotes[0],
+    gitRemote: options.gitRemote || answers.gitRemote || gitRemotes?.[0],
   }
 }
-
-module.exports = {promptUser, textEntryPoint}

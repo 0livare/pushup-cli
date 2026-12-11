@@ -1,14 +1,15 @@
-const path = require('path')
-const fs = require('fs')
-const chalk = require('chalk')
-const emoji = require('node-emoji')
-const {error} = require('../../util')
+import path from 'node:path'
+import fs from 'node:fs'
+import chalk from 'chalk'
+import emoji from 'node-emoji'
+import {error} from '../../util'
+import type {PushupOptions} from '../../types'
 
-const checkForExistingConfig = require('./check-for-existing-config')
-const removeEmptyConfigValues = require('./remove-empty-config-values')
-const {promptUser} = require('./prompt-user')
+import {checkForExistingConfig} from './check-for-existing-config'
+import {removeEmptyConfigValues} from './remove-empty-config-values'
+import {promptUser} from './prompt-user'
 
-async function init(options) {
+export async function init(options: PushupOptions) {
   await checkForExistingConfig()
 
   const userAnswers = await promptUser({cwd: process.cwd(), options})
@@ -36,5 +37,3 @@ async function init(options) {
       chalk.green(`Successfully wrote ${configFilePath}`),
   )
 }
-
-module.exports = init

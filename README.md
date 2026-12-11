@@ -23,15 +23,16 @@ To follow this standard, devs will often create a local branch in that format an
 
 ## Getting Started
 
-1. Install `pushup` globally with either npm or yarn:
+1. Install [Bun](https://bun.sh/), clone this repository, and link `pushup`:
 
    ```bash
-   # Install with NPM
-   npm i -g pushup-cli
-
-   # Or install with yarn
-   yarn global add pushup-cli
+   git clone https://github.com/0livare/pushup-cli.git
+   cd pushup-cli
+   bun install
+   bun link
    ```
+
+   Bun must be on your `PATH`. `bun link` makes the TypeScript entry point available globally as `pushup`; no build step is required.
 
 2. Create a [configuration file](#configuration-file) by running `pushup init` and following the prompts.
 
@@ -208,10 +209,19 @@ Supports the following options:
 
 ## Running locally
 
-1. Clone the repo
-1. Create a [configuration file](#configuration-file) by running `pushup init` and following the prompts
-1. Install dependencies with: `yarn install`
-1. Allow running `pushup` in the terminal to run invoke project: `npm link`
-   - _Yarn's link command does not respect the `bin` field in the package.json currently_
-1. Run `pushup 123` in your terminal inside of a git repo. A remote branch should have been created!
-   1. If you get "permission denied" when running the `pushup` command, run `yarn execute` inside this project and then try again
+```bash
+bun install
+bun link
+```
+
+The linked `pushup` command runs `src/main.ts` directly with Bun, so source changes take effect immediately. Run it from any Git repository, or use `bun run pushup --help` from this checkout.
+
+Development checks:
+
+```bash
+bun test        # Run the TypeScript tests with bun:test
+bun run types   # Strict TypeScript checking, without emitting build files
+bun run pr      # Type-check and format with Prettier
+```
+
+The project uses `bun.lock` for reproducible installs. Use `bun install --frozen-lockfile` in CI.

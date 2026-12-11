@@ -1,15 +1,23 @@
-const openUrl = require('open')
-const inquirer = require('inquirer')
-const chalk = require('chalk')
-const {getConfig} = require('../../config')
-const {error} = require('../../util')
-const findTicketNumbers = require('./find-ticket-numbers')
+import openUrl from 'open'
+import inquirer from 'inquirer'
+import chalk from 'chalk'
+import type {Command} from 'commander'
+import {getConfig} from '../../config'
+import {error} from '../../util'
+import {findTicketNumbers} from './find-ticket-numbers'
+import type {PushupOptions} from '../../types'
 
-async function open(firstTicketIdArg, options, commander) {
+export async function openTickets(
+  firstTicketIdArg: string | undefined,
+  options: PushupOptions,
+  commander: Command,
+) {
   const config = await getConfig(options, commander)
   const {ticketId: ticketIdOption, ticketUrl} = config
 
-  const allTicketIds = [...commander.args, ticketIdOption].filter(x => x)
+  const allTicketIds = [...commander.args, ticketIdOption].filter(
+    (ticket): ticket is string => Boolean(ticket),
+  )
 
   if (!ticketUrl) {
     error(
@@ -59,5 +67,3 @@ async function open(firstTicketIdArg, options, commander) {
     }
   }
 }
-
-module.exports = open

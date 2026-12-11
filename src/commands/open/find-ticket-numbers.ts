@@ -1,8 +1,9 @@
-const {
+import {
   getCurrentRemoteTrackingBranch,
   ticketIdPrefixToNumber,
-} = require('../../util')
-const parseTicketsFromBranch = require('./parse-tickets-from-branch')
+} from '../../util'
+import {parseTicketsFromBranch} from './parse-tickets-from-branch'
+import type {PushupOptions} from '../../types'
 
 /**
  * Search through the CLI options and the name of the remote tracking
@@ -14,7 +15,10 @@ const parseTicketsFromBranch = require('./parse-tickets-from-branch')
  * preference is given to ticket numbers from any source that
  * include the passed ticket prefix.
  */
-async function findTicketNumbers({ticketId, ticketPrefix}) {
+export async function findTicketNumbers({
+  ticketId,
+  ticketPrefix,
+}: Pick<PushupOptions, 'ticketId' | 'ticketPrefix'>) {
   const ticketNumberFromInputs = ticketIdPrefixToNumber({
     ticketId,
     ticketPrefix,
@@ -30,13 +34,11 @@ async function findTicketNumbers({ticketId, ticketPrefix}) {
     return ticketNumberFromInputs.includes(ticketPrefix)
       ? [ticketNumberFromInputs]
       : ticketNumbersFromBranch.some(ticket => ticket.includes(ticketPrefix))
-      ? ticketNumbersFromBranch
-      : []
+        ? ticketNumbersFromBranch
+        : []
   }
 
   return ticketNumberFromInputs
     ? [ticketNumberFromInputs]
     : ticketNumbersFromBranch
 }
-
-module.exports = findTicketNumbers

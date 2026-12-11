@@ -1,8 +1,12 @@
-const createBranchName = require('./create-branch-name')
+import {afterEach, beforeEach, expect, it, mock, spyOn} from 'bun:test'
+import {createBranchName} from './create-branch-name'
+import * as util from '../../util'
 
-const execa = require('execa')
-jest.mock('execa')
-execa.mockResolvedValue({stdout: 'myBranch'})
+beforeEach(() => {
+  spyOn(util, 'getCurrentBranchName').mockResolvedValue('myBranch')
+})
+
+afterEach(() => mock.restore())
 
 const ticketInfo = {
   ticketPrefix: 'ZACH-',

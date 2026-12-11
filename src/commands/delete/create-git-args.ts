@@ -1,9 +1,10 @@
-const chalk = require('chalk')
-const inquirer = require('inquirer')
-const {error} = require('../../util')
-const findBranchNames = require('./find-branch-names')
+import chalk from 'chalk'
+import inquirer from 'inquirer'
+import {error} from '../../util'
+import {findBranchNames} from './find-branch-names'
+import type {Config} from '../../types'
 
-async function createGitArgs(config) {
+export async function createGitArgs(config: Config) {
   const remoteBranchNames = await findBranchNames(config)
 
   if (!remoteBranchNames.length) {
@@ -38,5 +39,3 @@ async function createGitArgs(config) {
 
   return ['push', config.gitRemote, `:${remoteBranchNames[0]}`]
 }
-
-module.exports = createGitArgs

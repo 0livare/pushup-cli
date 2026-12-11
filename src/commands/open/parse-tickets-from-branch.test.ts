@@ -1,4 +1,5 @@
-const parseTicketsFromBranch = require('./parse-tickets-from-branch')
+import {expect, it} from 'bun:test'
+import {parseTicketsFromBranch} from './parse-tickets-from-branch'
 
 it('finds a ticket prefix', () => {
   const result = parseTicketsFromBranch({

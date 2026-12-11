@@ -1,18 +1,19 @@
-const emoji = require('node-emoji')
-const execa = require('execa')
-const chalk = require('chalk')
-const os = require('os')
+import emoji from 'node-emoji'
+import execa from 'execa'
+import chalk from 'chalk'
+import os from 'node:os'
+import type {PushupOptions} from './types'
 
-function error(string) {
+export function error(string: unknown) {
   const x = emoji.get('x')
   console.log(x + ' ' + string)
 }
 
-function warn(string) {
+export function warn(string: string) {
   console.log(`${emoji.get('warning')} ${string}`)
 }
 
-async function executeGitCommand(gitArgs) {
+export async function executeGitCommand(gitArgs: string[]) {
   try {
     console.log(chalk.gray(`$ git ${gitArgs.join(' ')}`))
     await execa('git', gitArgs, {stdio: 'inherit'})
@@ -21,7 +22,7 @@ async function executeGitCommand(gitArgs) {
   }
 }
 
-async function getGitRemotes(cwd) {
+export async function getGitRemotes(cwd: string) {
   try {
     const {stdout: gitRemotesRaw} = await execa('git', ['remote'], {
       cwd: resolveHomePath(cwd),
@@ -32,7 +33,7 @@ async function getGitRemotes(cwd) {
   }
 }
 
-async function getGitRoot(cwd) {
+export async function getGitRoot(cwd: string) {
   try {
     const {stdout} = await execa('git', ['rev-parse', '--show-toplevel'], {cwd})
     return stdout
@@ -41,7 +42,7 @@ async function getGitRoot(cwd) {
   }
 }
 
-async function getRemoteGitBranches() {
+export async function getRemoteGitBranches() {
   try {
     const {stdout: rawRemoteBranches} = await execa('git', ['branch', '-r'])
 
@@ -55,7 +56,7 @@ async function getRemoteGitBranches() {
   }
 }
 
-async function getCurrentBranchName() {
+export async function getCurrentBranchName() {
   try {
     const {stdout: localBranchName} = await execa('git', [
       'branch',
@@ -68,7 +69,7 @@ async function getCurrentBranchName() {
   }
 }
 
-async function getCurrentRemoteTrackingBranch() {
+export async function getCurrentRemoteTrackingBranch() {
   try {
     // e.g. origin/foo
     const {stdout: remoteTrackingBranch} = await execa('git', [
@@ -84,39 +85,29 @@ async function getCurrentRemoteTrackingBranch() {
   }
 }
 
-function removeRemoteFromBranchName(branchName) {
+function removeRemoteFromBranchName(branchName: string) {
   return branchName.substring(branchName.indexOf('/') + 1)
 }
 
-function ticketIdPrefixToNumber({ticketId, ticketPrefix}) {
+export function ticketIdPrefixToNumber({
+  ticketId,
+  ticketPrefix,
+}: Pick<PushupOptions, 'ticketId' | 'ticketPrefix'>) {
   const ticketIdContainsPrefix = ticketId && ticketId.match(/^[a-zA-Z]/)
 
   return ticketIdContainsPrefix
     ? ticketId
     : ticketPrefix && ticketId
-    ? `${ticketPrefix}${ticketId}`
-    : ticketId
-    ? ticketId
-    : ''
+      ? `${ticketPrefix}${ticketId}`
+      : ticketId
+        ? ticketId
+        : ''
 }
 
 /**
  * Remove "~" from path strings by replacing it with the
  * path to the user's home directory
  */
-function resolveHomePath(pathWithTilde) {
+export function resolveHomePath(pathWithTilde: string) {
   return pathWithTilde.replace('~', os.homedir())
-}
-
-module.exports = {
-  error,
-  warn,
-  executeGitCommand,
-  getGitRemotes,
-  getGitRoot,
-  getRemoteGitBranches,
-  getCurrentBranchName,
-  getCurrentRemoteTrackingBranch,
-  ticketIdPrefixToNumber,
-  resolveHomePath,
 }

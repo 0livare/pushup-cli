@@ -1,23 +1,19 @@
-const findTicketNumbers = require('./find-ticket-numbers')
-const {getCurrentRemoteTrackingBranch} = require('../../util')
-
-jest.mock('../../util', () => {
-  const actualUtil = jest.requireActual('../../util')
-
-  return {
-    ...actualUtil,
-    getCurrentRemoteTrackingBranch: jest.fn(),
-  }
-})
+import {afterEach, beforeEach, expect, it, mock, spyOn} from 'bun:test'
+import {findTicketNumbers} from './find-ticket-numbers'
+import * as util from '../../util'
 
 beforeEach(() => {
   // This is the default branch name if mockResolvedValueOnce()
   // is not called in a particular test
-  getCurrentRemoteTrackingBranch.mockResolvedValue('myBranch')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('myBranch')
 })
 
+afterEach(() => mock.restore())
+
 it('finds prefixed ticket number in remote branch name', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce('zp-ZACH-123__foo')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'zp-ZACH-123__foo',
+  )
 
   const result = await findTicketNumbers({ticketPrefix: 'ZACH-'})
   expect(result).toHaveLength(1)
@@ -25,7 +21,7 @@ it('finds prefixed ticket number in remote branch name', async () => {
 })
 
 it('finds multiple prefixed ticket numbers in remote branch name', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce(
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
     'zp-ZACH-123__fooZACH-999',
   )
 
@@ -56,7 +52,9 @@ it('finds prefixed ticket number for prefixed input', async () => {
 })
 
 it('ignores remote branch when prefix is found in numeric input', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce('ZACH-123')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'ZACH-123',
+  )
 
   const result = await findTicketNumbers({
     ticketPrefix: 'ZACH-',
@@ -68,7 +66,9 @@ it('ignores remote branch when prefix is found in numeric input', async () => {
 })
 
 it('ignores remote branch when prefix is found in prefixed input', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce('ZACH-123')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'ZACH-123',
+  )
 
   const result = await findTicketNumbers({
     ticketPrefix: 'ZACH-',
@@ -89,7 +89,9 @@ it('returns an array when no prefixed ticket is found in inputs or branch', asyn
 })
 
 it('ignores lone numbers in the branch name when a prefix is present', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce('zp-123__456')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'zp-123__456',
+  )
 
   const result = await findTicketNumbers({
     ticketPrefix: 'ZACH-',
@@ -100,7 +102,9 @@ it('ignores lone numbers in the branch name when a prefix is present', async () 
 })
 
 it('finds lone numbers in the branch name when no prefix is present', async () => {
-  getCurrentRemoteTrackingBranch.mockResolvedValueOnce('zp-123__456')
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'zp-123__456',
+  )
 
   const result = await findTicketNumbers({})
 
