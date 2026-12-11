@@ -21,7 +21,7 @@ export async function promptUser({
       type: 'list',
       message: `Where do you want to put your config file?`,
       choices: [
-        {name: `This directory (${cwd})`, value: cwd},
+        {name: `This project (${cwd})`, value: cwd},
         {name: 'Your home directory', value: os.homedir()},
       ],
     },
@@ -128,7 +128,7 @@ async function promptForConfig({
   options: PushupOptions
   projectSuffix: string
 }): Promise<PushupOptions> {
-  const gitRemotes = cwd ? await getGitRemotes(cwd) : undefined
+  const gitRemotes = cwd ? await getGitRemotes(cwd) : []
 
   // prettier-ignore
   const answers = await inquirer.prompt<PushupOptions>([
@@ -162,10 +162,13 @@ async function promptForConfig({
     },
     {
       name: 'gitRemote',
-      type: gitRemotes ? 'list' : 'input',
-      message: `Which git remote should branches be pushed to by default${projectSuffix}?${gitRemotes ? '' : `\n${textEntryPoint}`}`,
-      choices: gitRemotes,
-      when: !options.gitRemote && (!gitRemotes || gitRemotes.length > 1),
+      type: gitRemotes.length ? 'list' : 'input',
+      message: `Override automatic Git remote selection${projectSuffix}?${gitRemotes.length ? '' : ` (leave blank for automatic)\n${textEntryPoint}`}`,
+      choices: [
+        {name: 'Automatic (first remote returned by git remote)', value: ''},
+        ...gitRemotes,
+      ],
+      when: !options.gitRemote && gitRemotes.length !== 1,
     },
     {
       name: 'ticketUrl',
@@ -191,6 +194,6 @@ async function promptForConfig({
 
   return {
     ...answers,
-    gitRemote: options.gitRemote || answers.gitRemote || gitRemotes?.[0],
+    gitRemote: options.gitRemote || answers.gitRemote || undefined,
   }
 }

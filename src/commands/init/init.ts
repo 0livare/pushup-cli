@@ -8,11 +8,14 @@ import type {PushupOptions} from '../../types'
 import {checkForExistingConfig} from './check-for-existing-config'
 import {removeEmptyConfigValues} from './remove-empty-config-values'
 import {promptUser} from './prompt-user'
+import {getGitRoot} from '../../util'
 
 export async function init(options: PushupOptions) {
   await checkForExistingConfig()
 
-  const userAnswers = await promptUser({cwd: process.cwd(), options})
+  const cwd = process.cwd()
+  const root = (await getGitRoot(cwd)) || cwd
+  const userAnswers = await promptUser({cwd: root, options})
   const {fileLocation, projects, ...otherUserAnswers} = userAnswers
 
   const finalConfigValues = {

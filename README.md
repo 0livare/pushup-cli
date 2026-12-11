@@ -194,6 +194,8 @@ Any unknown options will be passed along to `git`.
 
 Create a pushup config file via interactive prompts.
 
+The project location is the Git repository root, even when invoked from a subdirectory (or the current directory outside Git). You can also choose your home directory. Automatic remote selection is not written into the config: `gitRemote` is saved only when you explicitly choose an override or pass a remote flag.
+
 Supports the following options:
 
 - `--format`
