@@ -1,6 +1,6 @@
-const os = require('os')
-const {cosmiconfigSync} = require('cosmiconfig')
+const path = require('path')
 const chalk = require('chalk')
+const findConfigs = require('./config-files')
 const {getGitRemotes, resolveHomePath} = require('./util')
 
 const defaultOptions = {
@@ -21,51 +21,24 @@ async function getConfig(cliOptions, commander) {
   // as options
   const unknownOptions = commander?.args.filter(arg => arg.startsWith('-'))
 
-  const cosmicExplorer = cosmiconfigSync('pushup')
-  const cosmicConfigSearchResult = cosmicExplorer.search()
+  const {local, home} = await findConfigs()
+  const configSearchResult = local || home
 
-  if (!cosmicConfigSearchResult?.config) {
+  if (!configSearchResult?.config) {
     console.log(chalk.gray(`No config found`))
   } else {
     console.log(
-      chalk.gray(`Using config from ${cosmicConfigSearchResult.filepath}`),
+      chalk.gray(`Using config from ${configSearchResult.filepath}`),
     )
   }
 
-  const {projects, ...configFile} = cosmicConfigSearchResult?.config ?? {}
-
-  // If a project specific config was found, also search for a config
-  // in the home directory to fill in missing values (like initials)
-  let homeConfig = {}
-  if (
-    cosmicConfigSearchResult?.config &&
-    cosmicConfigSearchResult.filepath !== os.homedir()
-  ) {
-    const homeDirSearchResult = cosmicExplorer.search(os.homedir())
-    homeConfig = homeDirSearchResult?.config
-
-    if (homeConfig && Object.keys(homeConfig).length) {
-      console.log(chalk.gray(`Also using config from home directory as backup`))
-    }
+  if (local?.config && home?.config) {
+    console.log(chalk.gray(`Also using config from home directory as backup`))
   }
 
-  // Resolve "~" in paths for all projects
-  const resolvedProjects = Object.entries(projects ?? {}).reduce(
-    (accum, [projectPath, config]) => {
-      accum[resolveHomePath(projectPath)] = config
-      return accum
-    },
-    {},
-  )
-
-  const currentProjectPath = Object.keys(resolvedProjects).find(projectPath =>
-    process.cwd().includes(projectPath),
-  )
-
   const config = {
-    ...homeConfig,
-    ...(configFile ?? {}),
-    ...(resolvedProjects[currentProjectPath] ?? {}),
+    ...configForProject(home?.config),
+    ...configForProject(local?.config),
     ...cliOptions,
     ticketId: cliOptions.ticket,
     unknownOptions,
@@ -77,6 +50,27 @@ async function getConfig(cliOptions, commander) {
   }
 
   return {...defaultOptions, ...config}
+}
+
+function configForProject(config = {}) {
+  const {projects, ...options} = config ?? {}
+  const cwd = path.resolve(process.cwd())
+  const project = Object.entries(projects ?? {})
+    .map(([projectPath, projectConfig]) => [
+      path.resolve(resolveHomePath(projectPath)),
+      projectConfig,
+    ])
+    .sort(([first], [second]) => second.length - first.length)
+    .find(([projectPath]) => {
+      const relative = path.relative(projectPath, cwd)
+      return (
+        relative !== '..' &&
+        !relative.startsWith(`..${path.sep}`) &&
+        !path.isAbsolute(relative)
+      )
+    })
+
+  return {...options, ...project?.[1]}
 }
 
 module.exports = {getConfig, defaultOptions}

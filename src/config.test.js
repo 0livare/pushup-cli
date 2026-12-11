@@ -3,6 +3,7 @@ const {getConfig, defaultOptions} = require('./config')
 jest.mock('./util', () => ({
   ...jest.requireActual('./util'),
   getGitRemotes: jest.fn().mockResolvedValue([]),
+  getGitRoot: jest.fn().mockResolvedValue(null),
 }))
 const {getGitRemotes} = require('./util')
 
@@ -12,6 +13,11 @@ const search = jest.fn()
 cosmiConfig.cosmiconfigSync.mockReturnValue({search})
 
 process.cwd = jest.fn()
+
+beforeEach(() => {
+  process.cwd.mockReturnValue('/home/dev/repo')
+  search.mockReset()
+})
 
 jest.mock('os')
 const os = require('os')
@@ -41,7 +47,7 @@ const projectTestConfig = {
 }
 
 function mockConfigFile(config) {
-  search.mockReturnValueOnce({config, filepath: 'mock'})
+  search.mockReturnValueOnce(config ? {config, filepath: 'mock'} : null)
 }
 
 function expectConfigsToMatch({expected, result}) {
@@ -160,7 +166,7 @@ it('resolves the correct project when cwd is a sub-directory', async () => {
 
 it('falls back to other config values if project is not present', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('~/dev/other-project')
+  process.cwd.mockReturnValue('/home/dev/other-project')
 
   const result = await getConfig({})
 
@@ -172,7 +178,7 @@ it('falls back to other config values if project is not present', async () => {
 
 it('overrides projects with CLI options', async () => {
   mockConfigFile(projectTestConfig)
-  process.cwd.mockReturnValue('~/dev/project2')
+  process.cwd.mockReturnValue('/home/dev/project2')
 
   const cliOptions = Object.entries(testConfig).reduce((accum, [key, val]) => {
     accum[key] = 'cli-' + val
@@ -219,4 +225,48 @@ it('overrides home config values with project config values when both are presen
     result,
     expected: testConfig,
   })
+})
+
+it('uses matching home project settings when a repo config also exists', async () => {
+  mockConfigFile({ticketPrefix: 'REPO-'})
+  mockConfigFile(projectTestConfig)
+  process.cwd.mockReturnValue('/home/dev/project2/src')
+
+  const result = await getConfig({})
+
+  expect(result.ticketPrefix).toBe('REPO-')
+  expect(result.initials).toBe('project2-zp')
+  expect(result.gitRemote).toBe('project2-gitRemote')
+})
+
+it('uses home project settings when no repo config exists', async () => {
+  mockConfigFile(null)
+  mockConfigFile(projectTestConfig)
+  process.cwd.mockReturnValue('/home/dev/project2/src')
+
+  const result = await getConfig({})
+
+  expect(result.initials).toBe('project2-zp')
+})
+
+it('does not match project paths by partial directory name', async () => {
+  mockConfigFile(projectTestConfig)
+  process.cwd.mockReturnValue('/home/dev/project2-other')
+
+  const result = await getConfig({})
+
+  expect(result.initials).toBe('zp')
+})
+
+it('prefers the most specific matching project path', async () => {
+  mockConfigFile({
+    projects: {
+      '/home/dev': {initials: 'parent'},
+      '/home/dev/repo': {initials: 'child'},
+    },
+  })
+
+  const result = await getConfig({})
+
+  expect(result.initials).toBe('child')
 })

@@ -1,9 +1,22 @@
+const {execFileSync} = require('child_process')
+const path = require('path')
+
 jest.mock('./commands/create', () => jest.fn())
 jest.mock('./commands/delete', () => jest.fn())
 jest.mock('./commands/init', () => jest.fn())
 jest.mock('./commands/open', () => jest.fn())
 
 const originalArgv = process.argv
+
+it.each(['--version', '-v'])('prints the version with %s', flag => {
+  const output = execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'cli.js'), flag],
+    {encoding: 'utf8'},
+  )
+
+  expect(output.trim()).toBe(require('../package.json').version)
+})
 
 afterEach(() => {
   process.argv = originalArgv

@@ -32,6 +32,15 @@ async function getGitRemotes(cwd) {
   }
 }
 
+async function getGitRoot(cwd) {
+  try {
+    const {stdout} = await execa('git', ['rev-parse', '--show-toplevel'], {cwd})
+    return stdout
+  } catch (e) {
+    return null
+  }
+}
+
 async function getRemoteGitBranches() {
   try {
     const {stdout: rawRemoteBranches} = await execa('git', ['branch', '-r'])
@@ -104,6 +113,7 @@ module.exports = {
   warn,
   executeGitCommand,
   getGitRemotes,
+  getGitRoot,
   getRemoteGitBranches,
   getCurrentBranchName,
   getCurrentRemoteTrackingBranch,

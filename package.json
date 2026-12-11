@@ -1,6 +1,6 @@
 {
   "name": "pushup-cli",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "Automatically push remote git branches that follow your team's standard.",
   "author": "Zach Olivare <https://github.com/0livare>",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "cosmiconfig": "^7.0.0",
     "execa": "^5.1.1",
     "inquirer": "^8.1.2",
+    "json5": "^2.2.3",
     "node-emoji": "^1.11.0",
     "open": "^8.2.1"
   },

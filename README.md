@@ -51,11 +51,42 @@ To follow this standard, devs will often create a local branch in that format an
 
 ### Config file location
 
-pushup uses [cosmiconfig](https://github.com/davidtheclark/cosmiconfig#cosmiconfig) for configuration file support. This means you can configure pushup via [any standard configuration method](https://github.com/davidtheclark/cosmiconfig#cosmiconfig).
+pushup uses [cosmiconfig](https://github.com/davidtheclark/cosmiconfig#cosmiconfig), with a [JSON5](https://json5.org/) loader for JSON5 and JSONC files.
 
-You can place your config file directly in your project so that your whole team can take advantage of it, or in your home directory for your personal use.
+Configuration is searched in this order, even when running from a repository subdirectory:
 
-If configs are found both within the project and in your home directory, then both will be used, with precedence given to the project config.
+1. The Git repository root.
+2. The `config/` directory at the repository root.
+3. Your home directory.
+
+The first repository config found is used; root and `config/` files are not merged. Home settings fill in missing values, and CLI options override both. Searches do not continue above the repository root or home directory. Outside Git, the current working directory is used instead of the repository root.
+
+Supported filenames in the repository root and home directory, in search order:
+
+- `package.json`, using its `"pushup"` property.
+- `.pushuprc`, containing JSON or YAML.
+- `.pushuprc.json`, `.pushuprc.json5`, `.pushuprc.jsonc`, `.pushuprc.yaml`, `.pushuprc.yml`, `.pushuprc.js`, `.pushuprc.cjs`.
+- `pushup.config.json`, `pushup.config.json5`, `pushup.config.jsonc`, `pushup.config.yaml`, `pushup.config.yml`, `pushup.config.js`, `pushup.config.cjs`.
+
+The repository's `config/` directory supports the same filenames except `package.json`, plus `pushup.json`, `pushup.json5`, `pushup.jsonc`, `pushup.yaml`, `pushup.yml`, `pushup.js`, and `pushup.cjs`.
+
+JSON5 and JSONC files support comments and trailing commas; `.json` files remain strict JSON. JavaScript (`.js`/`.cjs`) configs must export a CommonJS object. `pushup init` still creates `.pushuprc.json`.
+
+For example, `config/pushup.yaml` could contain:
+
+```yaml
+format: INITIALS/TICKET-BRANCH
+ticketPrefix: TEAM-
+```
+
+Keep personal defaults, such as `initials`, in a home config like `~/.pushuprc.json5`:
+
+```json5
+{
+  // Used when the repository config does not specify initials.
+  initials: 'zo',
+}
+```
 
 Placing a config directly in a project is nice because it allows customizing the ticket prefix on a per-project basis. You can also customize config values via the [CLI options](#CLI-Commands) each time you run a command. If your team is not using pushup but you need to support multiple projects, (after reminding your teammates they're wasting their valuable time) take a look at the [projects](#Projects) section below.
 
@@ -106,6 +137,8 @@ Your configuration file may contain the following keys:
 If you are using pushup but your team isn't, supporting multiple projects can prove difficult. The standard solution to support multiple projects is to create a config file that the entire team shares inside each repository. Because you need to add a config file to the repo though, that requires sign-off from your team.
 
 For situations where you don't have that team sign-off, you can create a config file in your home directory that contains a `projects` object. The keys of `projects` are file paths to projects, and the values are entire config objects, as described in [config file contents](#config-file-contents) above.
+
+Within each config, the most specific matching project path overrides its top-level values. Repository settings still take precedence over home settings, including home project settings.
 
 See [.pushuprc SAMPLE.json](https://github.com/0livare/pushup-cli/blob/main/.pushuprc%20SAMPLE.json) for an example.
 

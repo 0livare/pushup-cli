@@ -99,4 +99,4 @@ for (const command of cli.commands) {
   }
 }
 
-cli.version(packageJson.version).parse(process.argv)
+cli.version(packageJson.version, '-v, --version').parse(process.argv)

@@ -1,11 +1,11 @@
-const {cosmiconfigSync} = require('cosmiconfig')
+const findConfigs = require('../../config-files')
 const inquirer = require('inquirer')
 const chalk = require('chalk')
 const {textEntryPoint} = require('./prompt-user')
 
 async function checkForExistingConfig() {
-  const cosmicConfig = cosmiconfigSync('pushup')
-  const cosmicSearchResults = cosmicConfig.search()
+  const {local, home} = await findConfigs()
+  const cosmicSearchResults = local || home
 
   if (!cosmicSearchResults) return
 
