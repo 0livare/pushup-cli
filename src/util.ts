@@ -3,10 +3,11 @@ import execa from 'execa'
 import chalk from 'chalk'
 import os from 'node:os'
 import type {PushupOptions} from './types'
+import {CliError} from './errors'
 
 export function error(string: unknown) {
   const x = emoji.get('x')
-  console.log(x + ' ' + string)
+  console.error(x + ' ' + string)
 }
 
 export function warn(string: string) {
@@ -17,8 +18,14 @@ export async function executeGitCommand(gitArgs: string[]) {
   try {
     console.log(chalk.gray(`$ git ${gitArgs.join(' ')}`))
     await execa('git', gitArgs, {stdio: 'inherit'})
-  } catch (e) {
-    // Do nothing here, git's error message will be displayed
+  } catch (cause) {
+    const exitCode =
+      cause instanceof Error &&
+      'exitCode' in cause &&
+      typeof cause.exitCode === 'number'
+        ? cause.exitCode
+        : 1
+    throw new CliError('Git command failed.', exitCode || 1)
   }
 }
 

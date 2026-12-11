@@ -115,3 +115,37 @@ it('preserves --remote and unknown Git flags through the Bun entry point', async
     git('--git-dir', otherRemote, 'for-each-ref', '--format=%(refname)'),
   ).toBe('')
 })
+
+it('preserves a failed Git push exit code and reports it on stderr', async () => {
+  git(
+    '-C',
+    repo,
+    'remote',
+    'set-url',
+    'up',
+    path.join(directory, 'missing.git'),
+  )
+
+  const result = await run('123')
+
+  expect(result.exitCode).toBe(128)
+  expect(result.stderr).toContain('Git command failed.')
+  expect(git('--git-dir', remote, 'for-each-ref', '--format=%(refname)')).toBe(
+    '',
+  )
+})
+
+it('fails without prompting when no branch matches a deletion', async () => {
+  const result = await run('delete', '123')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('No branch matching ticket 123')
+  expect(result.stdout).not.toContain('Which branch')
+})
+
+it('fails on invalid open configuration instead of reporting success', async () => {
+  const result = await run('open', '123')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('No ticketUrl could be found')
+})

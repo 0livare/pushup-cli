@@ -2,7 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import chalk from 'chalk'
 import emoji from 'node-emoji'
-import {error} from '../../util'
+import {CliError} from '../../errors'
 import type {PushupOptions} from '../../types'
 
 import {checkForExistingConfig} from './check-for-existing-config'
@@ -24,8 +24,9 @@ export async function init(options: PushupOptions) {
   removeEmptyConfigValues(finalConfigValues)
 
   if (!Object.keys(finalConfigValues).length) {
-    error('No valid config values were supplied, not creating a config')
-    process.exit(0)
+    throw new CliError(
+      'No valid config values were supplied, not creating a config',
+    )
   }
 
   const configFilePath = path.resolve(fileLocation, '.pushuprc.json')

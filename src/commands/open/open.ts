@@ -3,7 +3,7 @@ import inquirer from 'inquirer'
 import chalk from 'chalk'
 import type {Command} from 'commander'
 import {getConfig} from '../../config'
-import {error} from '../../util'
+import {CliError} from '../../errors'
 import {findTicketNumbers} from './find-ticket-numbers'
 import type {PushupOptions} from '../../types'
 
@@ -20,16 +20,14 @@ export async function openTickets(
   )
 
   if (!ticketUrl) {
-    error(
+    throw new CliError(
       'No ticketUrl could be found.  Please supply it either in your config file or as a CLI option.',
     )
-    process.exit(0)
   }
   if (!ticketUrl.includes('TICKET')) {
-    error(
+    throw new CliError(
       'Your ticketUrl must include TICKET as a placeholder to insert the ticket number',
     )
-    process.exit(0)
   }
 
   for (const ticketId of allTicketIds) {
@@ -39,7 +37,7 @@ export async function openTickets(
     })
 
     if (!ticketNumbers || !ticketNumbers.length) {
-      error(`Could not determine ticket number for ${ticketId}`)
+      throw new CliError(`Could not determine ticket number for ${ticketId}`)
     }
 
     let ticketsToOpen = ticketNumbers
@@ -63,7 +61,7 @@ export async function openTickets(
     for (let ticketToOpen of ticketsToOpen) {
       console.log(chalk.gray(`Opening ticket ${ticketToOpen}`))
       const url = ticketUrl.replace('TICKET', ticketToOpen)
-      openUrl(url)
+      await openUrl(url)
     }
   }
 }
