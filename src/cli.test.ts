@@ -16,7 +16,7 @@ it.each(['--version', '-v'])('prints the version with %s', flag => {
 })
 
 it.each(
-  ['create', 'delete', 'init'].flatMap(command =>
+  ['create', 'delete', 'init', 'config'].flatMap(command =>
     ['--gitRemote', '-r', '--remote'].map(flag => [command, flag]),
   ),
 )('accepts %s %s as a remote override', async (command, flag) => {
@@ -27,7 +27,7 @@ it.each(
   await cli.parseAsync(['bun', 'pushup', command, flag, 'custom'])
 
   const options = action.mock.calls[0][
-    command === 'init' ? 0 : 1
+    ['init', 'config'].includes(command) ? 0 : 1
   ] as PushupOptions
   expect(options.gitRemote).toBe('custom')
   expect(options).not.toHaveProperty('remote')

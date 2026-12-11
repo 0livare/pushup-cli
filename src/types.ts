@@ -15,7 +15,7 @@ export interface ConfigFile extends PushupOptions {
 
 export interface Config extends PushupOptions {
   format: string
-  gitRemote: string
+  gitRemote?: string
   initials: string
   ticketPrefix: string
   ticketUrl: string

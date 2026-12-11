@@ -119,7 +119,7 @@ Your configuration file may contain the following keys:
 
   This prefix can also be supplied all at once along with your ticket ID, like `pushup BAR-123`. Doing so will cause `ticketPrefix` to be ignored.
 
-- `gitRemote` _(default: the first remote returned by `git remote`)_ - The name of the git remote that should be pushed to. Optional; set it in your config or pass `--gitRemote`, `-r`, or `--remote` to override automatic selection.
+- `gitRemote` _(default: the first remote returned by `git remote`)_ - The name of the git remote that should be pushed to. Optional; set it in your config or pass `--gitRemote`, `-r`, or `--remote` to override automatic selection. Push/delete fail with guidance if no remote is available; `origin` is never assumed.
 
 - `ticketUrl` (_default: `""`)_ - The URL of a ticket in your ticketing system. You must include `TICKET` somewhere in this URL as a placeholder for the ticket number that is being opened.
 
@@ -146,6 +146,12 @@ See [.pushuprc SAMPLE.json](https://github.com/0livare/pushup-cli/blob/main/.pus
 ## CLI Commands
 
 Many CLI options also have an identically named config value. Please see the [config file contents](#config-file-contents) section for more information about each option.
+
+### `pushup config --show`
+
+Print effective configuration as JSON, including `values`, per-setting `sources`, and the repository/home config `files` used. Sources identify defaults, config files, matching `projects` entries, CLI overrides, and automatic remote selection. A missing remote is shown as `null`; inspecting config never requires a remote or pushes anything.
+
+You can preview overrides, for example: `pushup config --show --remote up --initials zo`.
 
 ### `pushup [ticket]`, `pushup create [ticket]`
 

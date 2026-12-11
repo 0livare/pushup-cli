@@ -4,6 +4,7 @@ import {create} from './commands/create/create'
 import {deleteBranch} from './commands/delete/delete'
 import {init} from './commands/init/init'
 import {openTickets} from './commands/open/open'
+import {showConfig} from './commands/config/show'
 
 export function createCli() {
   const cli = new Command().name('pushup')
@@ -93,8 +94,21 @@ export function createCli() {
       'The format of the URLs for your ticketing system',
     )
 
+  cli
+    .command('config')
+    .description(
+      'Show effective configuration and where each setting came from',
+    )
+    .option('--show', 'Show effective configuration as JSON')
+    .option('--format <format>', 'Override the branch format')
+    .option('-r, --gitRemote <gitRemote>', 'Override the Git remote')
+    .option('-i, --initials <initials>', 'Override your initials')
+    .option('-p, --ticketPrefix <ticketPrefix>', 'Override the ticket prefix')
+    .option('-u, --ticketUrl <ticketUrl>', 'Override the ticket URL')
+    .action(showConfig)
+
   for (const command of cli.commands) {
-    if (['create', 'delete', 'init'].includes(command.name())) {
+    if (['create', 'delete', 'init', 'config'].includes(command.name())) {
       command
         .option('--remote <gitRemote>', 'Alias for --gitRemote')
         .on('option:remote', (remote: string) => {

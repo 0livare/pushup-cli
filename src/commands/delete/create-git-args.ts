@@ -3,8 +3,10 @@ import inquirer from 'inquirer'
 import {CliError} from '../../errors'
 import {findBranchNames} from './find-branch-names'
 import type {Config} from '../../types'
+import {requireGitRemote} from '../../config'
 
 export async function createGitArgs(config: Config) {
+  const remote = requireGitRemote(config)
   const remoteBranchNames = await findBranchNames(config)
 
   if (!remoteBranchNames.length) {
@@ -36,5 +38,5 @@ export async function createGitArgs(config: Config) {
     remoteBranchNames[0] = chosenBranch
   }
 
-  return ['push', config.gitRemote, `:${remoteBranchNames[0]}`]
+  return ['push', remote, `:${remoteBranchNames[0]}`]
 }

@@ -28,7 +28,9 @@ function git(...args: string[]) {
 }
 
 beforeEach(() => {
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pushup-cli-test-'))
+  directory = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'pushup-cli-test-')),
+  )
   home = path.join(directory, 'home')
   repo = path.join(directory, 'repo')
   remote = path.join(directory, 'remote.git')
@@ -180,4 +182,32 @@ it('does not offer a remote symbolic HEAD for deletion', async () => {
 
   expect(result.exitCode).toBe(1)
   expect(result.stderr).toContain('No branch matching ticket HEAD')
+})
+
+it('shows effective configuration and sources as clean JSON', async () => {
+  const result = await run('config', '--show', '--initials', 'cli')
+  const details = JSON.parse(result.stdout)
+
+  expect(result.exitCode).toBe(0)
+  expect(details.values.initials).toBe('cli')
+  expect(details.sources.initials).toBe('CLI')
+  expect(details.values.gitRemote).toBe('up')
+  expect(details.sources.gitRemote).toBe('git remote (first entry)')
+  expect(details.sources.format).toBe(path.join(repo, 'config', 'pushup.yaml'))
+  expect(git('--git-dir', remote, 'for-each-ref', '--format=%(refname)')).toBe(
+    '',
+  )
+})
+
+it('reports missing remotes without inventing origin, while config inspection still works', async () => {
+  git('-C', repo, 'remote', 'remove', 'up')
+
+  const result = await run('123')
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('No Git remotes found')
+  expect(result.stdout).not.toContain('$ git push')
+
+  const details = await run('config', '--show')
+  expect(details.exitCode).toBe(0)
+  expect(JSON.parse(details.stdout).values.gitRemote).toBeNull()
 })

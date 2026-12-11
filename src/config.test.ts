@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, expect, it, mock, spyOn} from 'bun:test'
 import os from 'node:os'
-import {getConfig, defaultOptions} from './config'
+import {getConfig, getConfigDetails, defaultOptions} from './config'
 import * as configFiles from './config-files'
 import * as util from './util'
 import type {Config, ConfigFile, PushupOptions} from './types'
@@ -45,8 +45,8 @@ const projectTestConfig = {
   },
 }
 
-function mockConfigFile(config: ConfigFile | null) {
-  search.mockReturnValueOnce(config ? {config, filepath: 'mock'} : null)
+function mockConfigFile(config: ConfigFile | null, filepath = 'mock') {
+  search.mockReturnValueOnce(config ? {config, filepath} : null)
 }
 
 function expectConfigsToMatch({
@@ -270,4 +270,28 @@ it('prefers the most specific matching project path', async () => {
   const result = await getConfig({})
 
   expect(result.initials).toBe('child')
+})
+
+it('tracks sources across home, project, repo, and CLI layers without logging', async () => {
+  mockConfigFile({ticketPrefix: 'REPO-'}, '/repo/pushup.yaml')
+  mockConfigFile(projectTestConfig, '/home/.pushuprc.json')
+  spyOn(process, 'cwd').mockReturnValue('/home/dev/project2/src')
+  const log = spyOn(console, 'log').mockImplementation(() => {})
+
+  const result = await getConfigDetails({initials: 'cli'})
+
+  expect(result.config.initials).toBe('cli')
+  expect(result.sources.initials).toBe('CLI')
+  expect(result.sources.ticketPrefix).toBe('/repo/pushup.yaml')
+  expect(result.sources.gitRemote).toBe(
+    '/home/.pushuprc.json#projects["~/dev/project2"]',
+  )
+  expect(log).not.toHaveBeenCalled()
+})
+
+it('does not assume origin when no remotes exist', async () => {
+  const result = await getConfigDetails({})
+
+  expect(result.config.gitRemote).toBeUndefined()
+  expect(result.sources.gitRemote).toBe('none (no Git remotes found)')
 })
