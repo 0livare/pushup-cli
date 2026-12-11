@@ -1,47 +1,29 @@
 import os from 'node:os'
 import path from 'node:path'
-import {cosmiconfigSync} from 'cosmiconfig'
-import JSON5 from 'json5'
+import {ConfigError, loadConfigSync} from 'lunarconfig'
 import {getGitRoot} from './util'
 import {validateConfig} from './config-validation'
 import {CliError} from './errors'
+import type {ConfigFile} from './types'
 
-const extensions = ['json', 'json5', 'jsonc', 'yaml', 'yml', 'js', 'cjs']
-const configNames = [
-  '.pushuprc',
-  ...extensions.map(extension => `.pushuprc.${extension}`),
-  ...extensions.map(extension => `pushup.config.${extension}`),
-]
-
-function searchConfig(directory: string, includeConfigDirectory: boolean) {
-  const searchPlaces = ['package.json', ...configNames]
-  if (includeConfigDirectory) {
-    searchPlaces.push(
-      ...configNames.map(name => path.join('config', name)),
-      ...extensions.map(extension => `config/pushup.${extension}`),
-    )
-  }
-
-  const result = cosmiconfigSync('pushup', {
-    searchPlaces,
-    stopDir: directory,
-    loaders: {
-      '.json5': parseJson5,
-      '.jsonc': parseJson5,
-    },
-  }).search(directory)
-  if (result) validateConfig(result.config, result.filepath)
-  return result
-}
-
-function parseJson5(filepath: string, content: string) {
+function searchConfig(directory: string) {
+  let result
   try {
-    return JSON5.parse(content)
+    result = loadConfigSync('pushup', {
+      cwd: directory,
+      walkUp: false,
+      home: false,
+      cache: false,
+    })
   } catch (cause) {
-    throw new CliError(
-      `Invalid configuration in ${filepath}: ${cause instanceof Error ? cause.message : String(cause)}`,
-    )
+    if (cause instanceof ConfigError) throw new CliError(cause.message)
+    throw cause
   }
+
+  const filepath = result.filepaths.at(-1)
+  if (!filepath) return null
+  validateConfig(result.config, filepath)
+  return {config: result.config as ConfigFile, filepath}
 }
 
 export async function findConfigs() {
@@ -50,7 +32,7 @@ export async function findConfigs() {
   const home = path.resolve(os.homedir())
 
   return {
-    local: root === home ? null : searchConfig(root, true),
-    home: searchConfig(home, false),
+    local: root === home ? null : searchConfig(root),
+    home: searchConfig(home),
   }
 }

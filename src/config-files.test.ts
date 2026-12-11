@@ -81,7 +81,7 @@ it.each(formats)(
   },
 )
 
-it.each(['config/.pushuprc.yaml', 'config/pushup.config.yaml'])(
+it.each(['.config/pushup.yaml', '.config/pushup/config.yml'])(
   'loads %s from the repo root',
   async name => {
     writeConfig(name, 'ticketPrefix: TEST-\n')
@@ -108,14 +108,14 @@ it('preserves the pushup property in package.json', async () => {
   expect(local?.config.ticketPrefix).toBe('TEST-')
 })
 
-it('prefers repo root config to config/ and nested directory configs', async () => {
+it('prefers config/ to the repo root and ignores nested directory configs', async () => {
   writeConfig('.pushuprc.json', '{"ticketPrefix": "ROOT-"}')
-  writeConfig('config/.pushuprc.json', '{"ticketPrefix": "CONFIG-"}')
+  writeConfig('config/pushup.json', '{"ticketPrefix": "CONFIG-"}')
   writeConfig('.pushuprc.json', '{"ticketPrefix": "NESTED-"}', nested)
 
   const {local} = await findConfigs()
 
-  expect(local?.config.ticketPrefix).toBe('ROOT-')
+  expect(local?.config.ticketPrefix).toBe('CONFIG-')
 })
 
 it('fills missing repo values from home, with CLI taking precedence', async () => {

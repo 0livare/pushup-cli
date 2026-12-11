@@ -52,7 +52,7 @@ To follow this standard, devs will often create a local branch in that format an
 
 ### Config file location
 
-pushup uses [cosmiconfig](https://github.com/davidtheclark/cosmiconfig#cosmiconfig), with a [JSON5](https://json5.org/) loader for JSON5 and JSONC files.
+pushup uses [lunarconfig](https://github.com/0livare/lunarconfig) to load config (JSON, JSON5, JSONC, YAML, TOML, INI, JS/TS), from the repo root, `config/`, or `.config/`.
 
 Configuration is searched in this order, even when running from a repository subdirectory:
 
