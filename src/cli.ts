@@ -16,7 +16,15 @@ export function createCli() {
     )
     .action(create)
     .argument('[ticket]', 'A ticket identifier')
+    .option(
+      '-b, --baseBranch <baseBranch>',
+      'The branch your work started from, used to find the commits on your branch',
+    )
     .option('-d, --delete', 'Synonym for "pushup delete" command')
+    .option(
+      '--no-detect',
+      'Do not infer the ticket from the upstream branch name or commits',
+    )
     .option(
       '--format <format>',
       'The format of the name of the remote branch name to be created',
@@ -40,6 +48,14 @@ export function createCli() {
     )
     .action(deleteBranch)
     .argument('[ticket]', 'A ticket identifier')
+    .option(
+      '-b, --baseBranch <baseBranch>',
+      'The branch your work started from, used to find the commits on your branch',
+    )
+    .option(
+      '--no-detect',
+      'Do not infer the ticket from the upstream branch name or commits',
+    )
     .option(
       '--format <format>',
       'The format of the name of the remote branch name to be deleted',
@@ -80,6 +96,14 @@ export function createCli() {
     .action(openTickets)
     .argument('[ticket]', 'A ticket identifier')
     .option(
+      '-b, --baseBranch <baseBranch>',
+      'The branch your work started from, used to find the commits on your branch',
+    )
+    .option(
+      '--no-detect',
+      'Do not infer the ticket from the upstream branch name or commits',
+    )
+    .option(
       '--format <format>',
       'The format of the name of the remote branch name to be deleted',
     )
@@ -100,6 +124,7 @@ export function createCli() {
       'Show effective configuration and where each setting came from',
     )
     .option('--show', 'Show effective configuration as JSON')
+    .option('-b, --baseBranch <baseBranch>', 'Override the base branch')
     .option('--format <format>', 'Override the branch format')
     .option('-r, --gitRemote <gitRemote>', 'Override the Git remote')
     .option('-i, --initials <initials>', 'Override your initials')

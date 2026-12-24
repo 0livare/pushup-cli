@@ -3,6 +3,7 @@ import {createGitArgs} from './create-git-args'
 import {executeGitCommand, ticketArgument} from '../../util'
 import {getConfig} from '../../config'
 import {deleteBranch} from '../delete/delete'
+import {chooseDetectedTicket, detectTickets} from '../../detect-tickets'
 import type {PushupOptions} from '../../types'
 
 export async function create(
@@ -21,9 +22,16 @@ export async function create(
   const config = await getConfig(options, commander)
   const {ticketId: ticketIdOption, unknownOptions} = config
 
-  const gitArgs = await createGitArgs({
-    ...config,
-    ticketId: ticketIdOption ?? ticketArgument(ticketIdArg),
-  })
+  let ticketId = ticketIdOption ?? ticketArgument(ticketIdArg)
+  if (
+    !ticketId &&
+    config.detect !== false &&
+    config.format.includes('TICKET')
+  ) {
+    const detected = await detectTickets(config)
+    if (detected) ticketId = await chooseDetectedTicket(detected)
+  }
+
+  const gitArgs = await createGitArgs({...config, ticketId})
   await executeGitCommand([...gitArgs, ...unknownOptions])
 }

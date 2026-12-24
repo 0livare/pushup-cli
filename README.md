@@ -46,6 +46,41 @@ To follow this standard, devs will often create a local branch in that format an
    Branch 'myBranch' set up to track remote branch 'zo-NVM-123-myBranch' from 'origin'.
    ```
 
+## Ticket detection
+
+If you leave the ticket off, pushup works it out for you:
+
+```bash
+➜  git commit -m "NVM-123: Support additional providers"
+
+➜  pushup
+Detected ticket NVM-123 from commits since origin/main
+Branch 'myBranch' set up to track remote branch 'zo-NVM-123-myBranch' from 'origin'.
+```
+
+A ticket is looked for in this order, and the first source that has one wins:
+
+1. The ticket you passed (`pushup 123` or `--ticket`). Nothing is detected when you supply one.
+2. The name of the branch your local branch already tracks on the selected remote. Once a branch is pushed, a bare `pushup` keeps pushing to that same branch.
+3. The subject lines of the commits on your branch, meaning the commits on `HEAD` that are not on the remote's default branch (`<remote>/HEAD`, e.g. `origin/main`). Commit bodies and merge commits are ignored.
+
+What counts as a ticket:
+
+- With a `ticketPrefix`, only that prefix followed by digits (`NVM-123`). Casing is ignored and normalized to your prefix, so `nvm-123` is found too.
+- Without a `ticketPrefix`, only the standard Jira shape (`ABC-123`).
+- Bare numbers are never detected, so version numbers and PR numbers in commit subjects are not mistaken for tickets.
+
+If exactly one ticket is found it is used, and pushup prints where it came from. If several are found, you are asked to pick one (listed by how many commits mention each). When there is no terminal to ask in, pushup stops with an error listing the candidates rather than guessing.
+
+`pushup delete` and `pushup open` use the same detection. `open` additionally keeps its looser behavior of reading bare numbers from the tracked branch name.
+
+Things to know:
+
+- If the remote's default branch is unknown (common after `git remote add`), commits are not searched. Run `git remote set-head <remote> --auto`, or set [`baseBranch`](#config-file-contents).
+- If your branch was created from another feature branch, set `baseBranch` (or pass `--baseBranch`) to that branch so its commits are not searched too.
+- Detection uses the refs you already have locally and never fetches.
+- Pass `--no-detect` to skip detection, for example to push a branch that deliberately has no ticket.
+
 ## Configuration File
 
 > 💡 The `pushup init` command will create a configuration file for you via interactive prompts
@@ -133,6 +168,8 @@ Config files must contain an object. The settings below must be strings; `projec
 
 - `initials` _(default: `""`)_ - The initials of your name. If provided, this is used to fill the INITIALS placeholder in the `format` option.
 
+- `baseBranch` _(default: `""`, meaning the default branch of the remote)_ - The branch your work starts from, e.g. `develop`. It is only used by [ticket detection](#ticket-detection) to decide which commits belong to your branch. The branch is looked up on the selected remote first (`<remote>/<baseBranch>`), then as a local ref.
+
 > Note: When using a project level config file, you can also create a config file in your home directory that contains your initials.
 
 ### Projects
@@ -163,13 +200,17 @@ Automatically create remote git branches that follow your team's standard.
 
 As stated above, the simplest usage of the CLI is just `pushup 44`, where `44` is your ticket identifier. This wil be combined with either your configuration file or the default options to publish a remote branch.
 
+If you leave the ticket off and your `format` contains `TICKET`, the ticket is [detected](#ticket-detection) from the tracked branch name or your commits.
+
 Supports the following options:
 
+- `--baseBranch`, `-b`
 - `--delete`, `-d`(Synonym for`pushup delete` command)
 - `--format`
 - `--gitRemote`, `-r`, `--remote`
 - `--help`
 - `--initials`, `-i`
+- `--no-detect`
 - `--ticket`, `-t` (identical to `[ticket]` argument)
 - `--ticketPrefix`, `-p`
 
@@ -177,7 +218,7 @@ Any unknown options will be passed along to `git`.
 
 ### `pushup delete [ticket]`
 
-Automatically delete the remote git branch corresponding to a particular ticket number. If a ticket number is not supplied, a best guess is made and suggested to you when possible.
+Automatically delete the remote git branch corresponding to a particular ticket number. If a ticket number is not supplied, a best guess is made and suggested to you when possible, including the branch that `pushup` would have created from a [detected](#ticket-detection) ticket.
 
 You are always asked to confirm the branch before it is deleted. Without an interactive terminal the command fails instead of deleting anything.
 
@@ -185,10 +226,12 @@ Only locally known branches on the selected remote are considered; run `git fetc
 
 Supports the following options:
 
+- `--baseBranch`, `-b`
 - `--format`
 - `--gitRemote`, `-r`, `--remote`
 - `--help`
 - `--initials`, `-i`
+- `--no-detect`
 - `--ticket`, `-t` (identical to `[ticket]` argument)
 - `--ticketPrefix`, `-p`
 
@@ -212,11 +255,15 @@ Supports the following options:
 
 Open a ticket in your web browser. Requires a `ticketUrl` either in your config file or supplied as a CLI option.
 
+Without a ticket, the ticket for the current branch is opened: it is read from the tracked branch name, or [detected](#ticket-detection) from your commits.
+
 Supports the following options:
 
+- `--baseBranch`, `-b`
 - `--format`
 - `--help`
 - `--initials`, `-i`
+- `--no-detect`
 - `--ticket`, `-t` (identical to `[ticket]` argument)
 - `--ticketPrefix`, `-p`
 - `--ticketUrl`, `-u`

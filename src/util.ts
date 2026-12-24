@@ -127,6 +127,54 @@ export async function getCurrentRemoteTrackingBranch(remote?: string) {
   }
 }
 
+/**
+ * List the subject lines (newest first) of the non-merge commits on the
+ * current branch that are not on its base. The base is `baseBranch` when
+ * provided, otherwise the default branch of the remote.
+ * @returns null when no base could be resolved
+ */
+export async function getBranchCommitSubjects({
+  gitRemote,
+  baseBranch,
+}: Pick<PushupOptions, 'gitRemote' | 'baseBranch'>) {
+  const remoteRef = (name: string) =>
+    gitRemote ? [`refs/remotes/${gitRemote}/${name}`] : []
+  const bases = baseBranch
+    ? [...remoteRef(baseBranch), baseBranch]
+    : remoteRef('HEAD')
+
+  for (const base of bases) {
+    try {
+      await execa('git', [
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        `${base}^{commit}`,
+      ])
+      const {stdout: baseName} = await execa('git', [
+        'rev-parse',
+        '--abbrev-ref',
+        base,
+      ])
+      const {stdout} = await execa('git', [
+        'log',
+        '--no-merges',
+        '--max-count=1000',
+        '--format=%s',
+        `${base}..HEAD`,
+      ])
+      return {
+        base: baseName || base,
+        subjects: stdout.split('\n').filter(Boolean),
+      }
+    } catch (e) {
+      // Try the next candidate
+    }
+  }
+
+  return null
+}
+
 function removeRemoteFromBranchName(branchName: string) {
   return branchName.substring(branchName.indexOf('/') + 1)
 }
@@ -147,7 +195,10 @@ export function ticketIdPrefixToNumber({
   ticketId,
   ticketPrefix,
 }: Pick<PushupOptions, 'ticketId' | 'ticketPrefix'>) {
-  const ticketIdContainsPrefix = ticketId && ticketId.match(/^[a-zA-Z]/)
+  const ticketIdContainsPrefix =
+    ticketId &&
+    (ticketId.match(/^[a-zA-Z]/) ||
+      (ticketPrefix && ticketId.startsWith(ticketPrefix)))
 
   return ticketIdContainsPrefix
     ? ticketId

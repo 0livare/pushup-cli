@@ -4,6 +4,7 @@ import chalk from 'chalk'
 import type {Command} from 'commander'
 import {getConfig} from '../../config'
 import {CliError} from '../../errors'
+import {requireInteractiveChoice} from '../../detect-tickets'
 import {findTicketNumbers} from './find-ticket-numbers'
 import type {PushupOptions} from '../../types'
 
@@ -50,6 +51,7 @@ export async function openTickets(
     let ticketsToOpen = ticketNumbers
 
     if (ticketNumbers.length > 1) {
+      requireInteractiveChoice(ticketNumbers, 'the current branch')
       const {choseTicketNumber} = await inquirer.prompt([
         {
           name: 'choseTicketNumber',

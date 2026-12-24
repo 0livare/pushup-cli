@@ -267,3 +267,149 @@ it('refuses to delete a branch without a terminal to confirm in', async () => {
     git('-C', repo, 'rev-parse', 'HEAD'),
   )
 })
+
+function setRemoteDefaultBranch() {
+  git('-C', repo, 'push', '--quiet', 'up', 'HEAD:refs/heads/main')
+  git(
+    '-C',
+    repo,
+    'symbolic-ref',
+    'refs/remotes/up/HEAD',
+    'refs/remotes/up/main',
+  )
+}
+
+function commit(subject: string, ...extraArgs: string[]) {
+  git(
+    '-C',
+    repo,
+    'commit',
+    '--quiet',
+    '--allow-empty',
+    '-m',
+    subject,
+    ...extraArgs,
+  )
+}
+
+function remoteBranches() {
+  return git('--git-dir', remote, 'for-each-ref', '--format=%(refname:short)')
+    .split('\n')
+    .filter(Boolean)
+}
+
+it('detects the ticket from commit subjects on the branch', async () => {
+  commit('TEST-1: already on the default branch')
+  setRemoteDefaultBranch()
+  commit('test-77: Add the thing', '-m', 'Body mentions TEST-88')
+  commit('Bump version to 2 (#45)')
+
+  const result = await run()
+
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain(
+    'Detected ticket TEST-77 from commits since up/main',
+  )
+  expect(result.stdout).toContain(
+    '$ git push up -u local-branch:zo/TEST-77-local-branch',
+  )
+  expect(remoteBranches()).toEqual(['main', 'zo/TEST-77-local-branch'])
+})
+
+it('prefers the ticket in the upstream branch name over commits', async () => {
+  setRemoteDefaultBranch()
+  expect((await run('123')).exitCode).toBe(0)
+  commit('TEST-999: Mention another ticket')
+
+  const result = await run()
+
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain(
+    'Detected ticket TEST-123 from upstream branch zo/TEST-123-local-branch',
+  )
+  expect(remoteBranches()).toEqual(['main', 'zo/TEST-123-local-branch'])
+}, 20_000)
+
+it('refuses to guess between multiple detected tickets without a terminal', async () => {
+  setRemoteDefaultBranch()
+  commit('TEST-77: One thing')
+  commit('TEST-78: Another thing')
+
+  const result = await run()
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(
+    'Multiple tickets were found in commits since up/main: TEST-78, TEST-77.',
+  )
+  expect(result.stdout).not.toContain('$ git push')
+})
+
+it('skips detection with --no-detect and prefers an explicit ticket', async () => {
+  setRemoteDefaultBranch()
+  commit('TEST-77: Add the thing')
+
+  const skipped = await run('--no-detect', '--dry-run')
+  expect(skipped.stdout).toContain('$ git push up -u local-branch:zo/local')
+  expect(skipped.stdout).not.toContain('Detected ticket')
+
+  const explicit = await run('5', '--dry-run')
+  expect(explicit.stdout).toContain(
+    '$ git push up -u local-branch:zo/TEST-5-local-branch',
+  )
+  expect(explicit.stdout).not.toContain('Detected ticket')
+}, 20_000)
+
+it('uses baseBranch when the remote has no default branch', async () => {
+  git('-C', repo, 'push', '--quiet', 'up', 'HEAD:refs/heads/develop')
+  commit('TEST-77: Add the thing')
+
+  const withoutBase = await run('--dry-run')
+  expect(withoutBase.stdout).toContain('up/HEAD is not set')
+  expect(withoutBase.stdout).toContain('local-branch:zo/local-branch')
+
+  const withBase = await run('--baseBranch', 'develop', '--dry-run')
+  expect(withBase.stdout).toContain(
+    'Detected ticket TEST-77 from commits since up/develop',
+  )
+
+  const missingBase = await run('--baseBranch', 'nope', '--dry-run')
+  expect(missingBase.stdout).toContain('Could not find baseBranch "nope"')
+}, 20_000)
+
+it('ignores merge commits when detecting a ticket', async () => {
+  setRemoteDefaultBranch()
+  git('-C', repo, 'switch', '--quiet', '-c', 'other')
+  commit('Unrelated work')
+  git('-C', repo, 'switch', '--quiet', 'local-branch')
+  commit('TEST-77: Add the thing')
+  git('-C', repo, 'merge', '--quiet', '--no-ff', '-m', 'Merge TEST-55', 'other')
+
+  const result = await run('--dry-run')
+
+  expect(result.stdout).toContain('Detected ticket TEST-77')
+})
+
+it('offers the branch generated from a detected ticket for deletion', async () => {
+  setRemoteDefaultBranch()
+  commit('TEST-77: Add the thing')
+  git(
+    '-C',
+    repo,
+    'push',
+    '--quiet',
+    'up',
+    'HEAD:refs/heads/zo/TEST-77-local-branch',
+  )
+  git('-C', repo, 'fetch', '--quiet', 'up')
+
+  // The confirmation prompt cannot be answered without a terminal, so the
+  // branch must be found but never deleted.
+  const result = await run('delete')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(
+    'Deleting remote branch zo/TEST-77-local-branch must be confirmed',
+  )
+  expect(result.stdout).not.toContain('$ git push')
+  expect(remoteBranches()).toContain('zo/TEST-77-local-branch')
+})

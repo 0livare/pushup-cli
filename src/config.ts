@@ -12,6 +12,7 @@ export const defaultOptions = {
   format: 'TICKET-BRANCH',
   ticketUrl: '',
   initials: '',
+  baseBranch: '',
 }
 
 export async function getConfigDetails(

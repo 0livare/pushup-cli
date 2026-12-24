@@ -6,6 +6,10 @@ beforeEach(() => {
   // This is the default branch name if mockResolvedValueOnce()
   // is not called in a particular test
   spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('myBranch')
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue({
+    base: 'up/main',
+    subjects: [],
+  })
 })
 
 afterEach(() => mock.restore())
@@ -117,4 +121,39 @@ it('finds lone numbers in the input name when no prefix is present', async () =>
   const result = await findTicketNumbers({ticketId: '123'})
   expect(result).toHaveLength(1)
   expect(result).toContain('123')
+})
+
+it('falls back to tickets in commit subjects when the branch has none', async () => {
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue({
+    base: 'up/main',
+    subjects: ['ZACH-7: newest', 'ZACH-8: older', 'ZACH-8: oldest'],
+  })
+
+  expect(await findTicketNumbers({ticketPrefix: 'ZACH-'})).toEqual([
+    'ZACH-8',
+    'ZACH-7',
+  ])
+})
+
+it('prefers the remote branch name over commit subjects', async () => {
+  spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValueOnce(
+    'zp-ZACH-123__foo',
+  )
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue({
+    base: 'up/main',
+    subjects: ['ZACH-7: thing'],
+  })
+
+  expect(await findTicketNumbers({ticketPrefix: 'ZACH-'})).toEqual(['ZACH-123'])
+})
+
+it('does not search commits when detection is disabled', async () => {
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue({
+    base: 'up/main',
+    subjects: ['ZACH-7: thing'],
+  })
+
+  expect(
+    await findTicketNumbers({ticketPrefix: 'ZACH-', detect: false}),
+  ).toEqual([])
 })

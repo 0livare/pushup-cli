@@ -7,6 +7,8 @@ beforeEach(() => {
   spyOn(create, 'createBranchName').mockResolvedValue('zo-myBranch')
   spyOn(util, 'getRemoteGitBranches').mockResolvedValue([])
   spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue(null)
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue(null)
+  spyOn(console, 'log').mockImplementation(() => {})
 })
 
 afterEach(() => mock.restore())
@@ -103,4 +105,34 @@ it('deduplicates upstream and generated branch matches', async () => {
   spyOn(util, 'getCurrentRemoteTrackingBranch').mockResolvedValue('zo-myBranch')
 
   expect(await findBranchNames({gitRemote: 'up'})).toEqual(['zo-myBranch'])
+})
+
+it('suggests the branch generated from a ticket detected in commits', async () => {
+  spyOn(create, 'createBranchName').mockImplementation(async config =>
+    config.ticketId ? `zo/${config.ticketId}-myBranch` : 'zo/myBranch',
+  )
+  spyOn(util, 'getRemoteGitBranches').mockResolvedValue([
+    'zo/TEST-5-myBranch',
+    'zo/TEST-6-other',
+  ])
+  spyOn(util, 'getBranchCommitSubjects').mockResolvedValue({
+    base: 'up/main',
+    subjects: ['TEST-5: thing', 'TEST-9: other thing'],
+  })
+
+  expect(
+    await findBranchNames({
+      gitRemote: 'up',
+      format: 'INITIALS/TICKET-BRANCH',
+      ticketPrefix: 'TEST-',
+    }),
+  ).toEqual(['zo/TEST-5-myBranch'])
+  expect(
+    await findBranchNames({
+      gitRemote: 'up',
+      format: 'INITIALS/TICKET-BRANCH',
+      ticketPrefix: 'TEST-',
+      detect: false,
+    }),
+  ).toEqual([])
 })

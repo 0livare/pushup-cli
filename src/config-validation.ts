@@ -2,6 +2,7 @@ import {CliError} from './errors'
 import type {ConfigFile} from './types'
 
 const stringSettings = new Set([
+  'baseBranch',
   'format',
   'gitRemote',
   'initials',

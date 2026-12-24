@@ -5,6 +5,7 @@ import {
   escapeRegExp,
 } from '../../util'
 import {createBranchName} from '../create/create-branch-name'
+import {detectTickets} from '../../detect-tickets'
 import {CliError} from '../../errors'
 import type {PushupOptions} from '../../types'
 
@@ -36,12 +37,31 @@ export async function findBranchNames(config: PushupOptions) {
   // created via the create command for the format
   // they have specified and the local branch they
   // have checked out.
-  const possibleRemoteBranchName = await createBranchName(config, {
-    printWarnings: false,
-  })
+  //
+  // That branch may have been named with a ticket that was detected
+  // rather than typed, so the same detection is repeated here. Every
+  // detected ticket is tried, because only names that exist on the
+  // remote are kept and the user confirms the branch before deletion.
+  const possibleTickets: (string | undefined)[] = [undefined]
+  if (
+    config.detect !== false &&
+    (config.format ?? 'TICKET').includes('TICKET')
+  ) {
+    const detected = await detectTickets(config)
+    for (const {ticket} of detected?.candidates ?? []) {
+      possibleTickets.push(ticket)
+    }
+  }
 
-  if (remoteBranches.includes(possibleRemoteBranchName)) {
-    possibleRemoteBranchMatches.add(possibleRemoteBranchName)
+  for (const possibleTicket of possibleTickets) {
+    const possibleRemoteBranchName = await createBranchName(
+      {...config, ticketId: possibleTicket},
+      {printWarnings: false},
+    )
+
+    if (remoteBranches.includes(possibleRemoteBranchName)) {
+      possibleRemoteBranchMatches.add(possibleRemoteBranchName)
+    }
   }
 
   return Array.from(possibleRemoteBranchMatches)
