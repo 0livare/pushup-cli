@@ -30,14 +30,21 @@ export async function openTickets(
     )
   }
 
-  for (const ticketId of allTicketIds) {
+  // Without any ticket, infer one from the current branch
+  const ticketIdsToFind = allTicketIds.length ? allTicketIds : [undefined]
+
+  for (const ticketId of ticketIdsToFind) {
     const ticketNumbers = await findTicketNumbers({
       ...config,
       ticketId: ticketIdOption ?? ticketId,
     })
 
     if (!ticketNumbers || !ticketNumbers.length) {
-      throw new CliError(`Could not determine ticket number for ${ticketId}`)
+      throw new CliError(
+        ticketId
+          ? `Could not determine ticket number for ${ticketId}`
+          : 'Could not determine a ticket number from the current branch or its commits. Please supply one.',
+      )
     }
 
     let ticketsToOpen = ticketNumbers
