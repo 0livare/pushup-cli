@@ -252,3 +252,18 @@ it('does not mistake a Git flag for the ticket', async () => {
     '$ git push up -u local-branch:zo/local-branch --dry-run',
   )
 })
+
+it('refuses to delete a branch without a terminal to confirm in', async () => {
+  git('-C', repo, 'push', '--quiet', 'up', 'HEAD:refs/heads/TEST-123')
+  git('-C', repo, 'fetch', '--quiet', 'up')
+
+  const result = await run('delete', '123')
+
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain(
+    'Deleting remote branch TEST-123 must be confirmed',
+  )
+  expect(git('--git-dir', remote, 'rev-parse', 'refs/heads/TEST-123')).toBe(
+    git('-C', repo, 'rev-parse', 'HEAD'),
+  )
+})

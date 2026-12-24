@@ -21,6 +21,11 @@ export async function createGitArgs(config: Config) {
 
   if (remoteBranchNames.length > 1) {
     // We found multiple possible matches
+    if (!process.stdin.isTTY) {
+      throw new CliError(
+        `Multiple remote branches could be deleted: ${remoteBranchNames.join(', ')}. Choose one in an interactive terminal.`,
+      )
+    }
     const quitOption = 'Actually, nevermind'
     const {chosenBranch} = await inquirer.prompt([
       {

@@ -3,6 +3,7 @@ import inquirer from 'inquirer'
 import type {Command} from 'commander'
 import {createGitArgs} from './create-git-args'
 import {executeGitCommand, ticketArgument} from '../../util'
+import {CliError} from '../../errors'
 import {getConfig} from '../../config'
 import type {PushupOptions} from '../../types'
 
@@ -19,11 +20,18 @@ export async function deleteBranch(
     ticketId: ticketIdOption ?? ticketArgument(ticketIdArg),
   })
 
+  const branch = gitArgs[2].slice(1)
+  if (!process.stdin.isTTY) {
+    throw new CliError(
+      `Deleting remote branch ${branch} must be confirmed in an interactive terminal.`,
+    )
+  }
+
   const {confirmation} = await inquirer.prompt([
     {
       name: 'confirmation',
       type: 'confirm',
-      message: `Delete remote branch ${chalk.yellow(gitArgs[2].slice(1))}?\n`,
+      message: `Delete remote branch ${chalk.yellow(branch)}?\n`,
     },
   ])
 
