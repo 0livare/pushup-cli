@@ -1,4 +1,5 @@
-const parseTicketsFromBranch = require('./parse-tickets-from-branch')
+import {expect, it} from 'bun:test'
+import {parseTicketsFromBranch} from './parse-tickets-from-branch'
 
 it('finds a ticket prefix', () => {
   const result = parseTicketsFromBranch({
@@ -106,3 +107,15 @@ it('returns an array when no ticket prefix or branch was passed', () => {
   result = parseTicketsFromBranch({})
   expect(Array.isArray(result)).toBe(true)
 })
+
+it.each(['A+B-', '[TEAM]-'])(
+  'treats prefix %s as literal text',
+  ticketPrefix => {
+    expect(
+      parseTicketsFromBranch({
+        ticketPrefix,
+        branch: `zo-${ticketPrefix}123-other-999`,
+      }),
+    ).toEqual([`${ticketPrefix}123`])
+  },
+)

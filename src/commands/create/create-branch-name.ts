@@ -1,11 +1,12 @@
-const chalk = require('chalk')
-const {getCurrentBranchName, ticketIdPrefixToNumber} = require('../../util')
+import chalk from 'chalk'
+import {getCurrentBranchName, ticketIdPrefixToNumber} from '../../util'
+import type {PushupOptions} from '../../types'
 
-async function createBranchName(
-  config,
+export async function createBranchName(
+  config: PushupOptions,
   {printWarnings} = {printWarnings: true},
 ) {
-  const {ticketId, format, ticketPrefix, initials} = config
+  const {ticketId, format = 'TICKET-BRANCH', ticketPrefix, initials} = config
 
   const ticketNumber = ticketIdPrefixToNumber({ticketId, ticketPrefix})
   const localBranchName = await getCurrentBranchName()
@@ -31,7 +32,11 @@ async function createBranchName(
   return branch
 }
 
-function replacePlaceholder(branchName, placeholder, value) {
+function replacePlaceholder(
+  branchName: string,
+  placeholder: string,
+  value: string | undefined,
+) {
   const nonAlphaNumeric = '[^a-zA-Z0-9]+'
 
   return (
@@ -51,5 +56,3 @@ function replacePlaceholder(branchName, placeholder, value) {
       .replace(new RegExp(nonAlphaNumeric + '$'), '')
   )
 }
-
-module.exports = createBranchName
