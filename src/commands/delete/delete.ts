@@ -2,7 +2,7 @@ import chalk from 'chalk'
 import inquirer from 'inquirer'
 import type {Command} from 'commander'
 import {createGitArgs} from './create-git-args'
-import {executeGitCommand} from '../../util'
+import {executeGitCommand, ticketArgument} from '../../util'
 import {getConfig} from '../../config'
 import type {PushupOptions} from '../../types'
 
@@ -16,7 +16,7 @@ export async function deleteBranch(
 
   const gitArgs = await createGitArgs({
     ...config,
-    ticketId: ticketIdOption ?? ticketIdArg,
+    ticketId: ticketIdOption ?? ticketArgument(ticketIdArg),
   })
 
   const {confirmation} = await inquirer.prompt([

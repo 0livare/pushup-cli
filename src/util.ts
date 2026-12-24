@@ -135,6 +135,14 @@ export function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/**
+ * Unknown options are passed along to git, but when no ticket is given
+ * commander hands the first of them to us as the ticket argument.
+ */
+export function ticketArgument(argument: string | undefined) {
+  return argument?.startsWith('-') ? undefined : argument
+}
+
 export function ticketIdPrefixToNumber({
   ticketId,
   ticketPrefix,

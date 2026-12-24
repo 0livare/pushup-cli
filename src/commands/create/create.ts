@@ -1,6 +1,6 @@
 import type {Command} from 'commander'
 import {createGitArgs} from './create-git-args'
-import {executeGitCommand} from '../../util'
+import {executeGitCommand, ticketArgument} from '../../util'
 import {getConfig} from '../../config'
 import {deleteBranch} from '../delete/delete'
 import type {PushupOptions} from '../../types'
@@ -23,7 +23,7 @@ export async function create(
 
   const gitArgs = await createGitArgs({
     ...config,
-    ticketId: ticketIdOption ?? ticketIdArg,
+    ticketId: ticketIdOption ?? ticketArgument(ticketIdArg),
   })
   await executeGitCommand([...gitArgs, ...unknownOptions])
 }

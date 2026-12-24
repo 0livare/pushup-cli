@@ -243,3 +243,12 @@ it('blocks detached HEAD instead of generating a deletion refspec', async () => 
     '',
   )
 })
+
+it('does not mistake a Git flag for the ticket', async () => {
+  const result = await run('--dry-run')
+
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain(
+    '$ git push up -u local-branch:zo/local-branch --dry-run',
+  )
+})
