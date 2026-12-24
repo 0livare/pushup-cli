@@ -18,7 +18,8 @@
     "link": "bun link",
     "test": "bun test",
     "types": "tsc",
-    "pr": "bun run types && prettier --write ."
+    "pr": "bun run types && prettier --write .",
+    "pub": "bumpp && bun publish"
   },
   "dependencies": {
     "chalk": "^5.6.2",
@@ -35,6 +36,7 @@
     "@types/inquirer": "^8.2.12",
     "@types/node": "^24.12.3",
     "@types/node-emoji": "^1.0.2",
+    "bumpp": "^12.3.0",
     "prettier": "^3.7.4",
     "typescript": "^5.9.3"
   },
